@@ -34,6 +34,17 @@ def main():
     assert dj.in_vibe(dance["llm"], "party", 0.375) and not dj.in_vibe(dance["llm"], "party", 0.875)  # groove, not peak
     assert dj.in_vibe(party["llm"], "party", 0.875) and not dj.in_vibe(sad["llm"], "romantic", 0.375)  # no scores: as before
     assert not dj.in_vibe(None, "party", 0.375)
+    # the score decides, not the energy band: a chill song at 0.48 still plays on Chill, and the planner aims at it
+    soft["energy_pct"], sad["energy_pct"] = 0.48, 0.48
+    assert live_plan.on_button(soft, "chill", 0.125) and not live_plan.on_button(sad, "romantic", 0.125)
+    p = live_plan.Planner.__new__(live_plan.Planner)
+    p.songs, p.mood = [soft, sad], "chill"
+    assert p.target(0.125) == 0.48
+    p.mood = None
+    assert p.target(0.125) == 0.125
+    # breezy: chill 0.8 with groove 0.8 keeps the chill mood, and plays on both buttons
+    soft["llm"]["vibes"].update(chill=0.8, groove=0.8, party=0.5)
+    assert dj.mood_family(soft["llm"]) == "chill" and dj.in_vibe(soft["llm"], "party", 0.375)
     print("PASS")
 
 

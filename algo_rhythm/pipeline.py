@@ -161,8 +161,7 @@ def run_vibes_preview():
     from algo_rhythm import dj, enrich, live_plan, repository
     songs, _ = repository.load_songs(Path(tempfile.mkdtemp()))
     look = lambda s: {"mood": s["mood"], "energy": round(s["energy_pct"], 2), "buttons": [
-        n for n, (lv, m) in live_plan.VIBES.items() if abs(s["energy_pct"] - live_plan.LEVELS[lv]) <= live_plan.BAND
-        and dj.in_vibe(s.get("llm"), m, live_plan.LEVELS[lv])]}
+        n for n, (lv, m) in live_plan.VIBES.items() if s.get("llm") and live_plan.on_button(s, m, live_plan.LEVELS[lv])]}
     old = {s["file"]: look(s) for s in songs}
     found, asked = enrich.run_vibes(force=True, save=False)
     for s in songs:

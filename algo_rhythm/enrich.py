@@ -73,17 +73,20 @@ SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "name"
 
 # How well a song fits each of the six vibe buttons (live_plan.VIBES). Kept apart from PROMPT so songs that already have
 # the other details are only asked this.
-VIBE_VERSION = "vibes-v1"
+VIBE_VERSION = "vibes-v2"
 VIBES = ["chill", "sad", "romantic", "groove", "party", "peak"]
 VIBE_PROMPT = """You are an experienced Bollywood DJ. Score how well each song fits each vibe, 0.0 to 1.0. A song can fit several.
 Judge the actual recording: its beat, tempo and delivery, not only its lyrics.
  chill: easy, light, feel-good; background listening, nobody dances
- sad: heartbreak, longing, loss
+ sad: heartbreak, longing, loss, regret; what people play when they are low
  romantic: love song, tender or warm
  groove: mid-energy, head-nodding, light dancing
  party: most people are dancing
  peak: the biggest bangers; the whole room jumps
 Rules:
+ - 0.6 or more means a DJ would play it when that vibe is picked. Use the whole range.
+ - peak 0.6 or more is only for songs saved for the high point of the night; an ordinary dance hit is party.
+ - A slow song of longing or heartbreak is sad (0.6 or more) even when it is also romantic or calm.
  - A happy or playful soft song is chill, NOT party.
  - A love song with a strong dance beat is groove or party first, romantic second.
  - A sad lyric over a dance beat is not sad.

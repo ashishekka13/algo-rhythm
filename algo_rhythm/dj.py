@@ -451,7 +451,8 @@ def vibe_fit(llm, mood, level_e=None):
         v = llm["vibes"]
         if mood != "party":
             return v[mood]
-        return max(v[k] for k in DANCE_VIBES) if level_e is None else v[DANCE_VIBES[0 if level_e < 0.5 else 1 if level_e < 0.75 else 2]]
+        # a breezy song often scores high on groove too (Ilahi, Masakali): alone, groove does not make it a party song
+        return max(v["party"], v["peak"], v["groove"] - 0.15) if level_e is None else v[DANCE_VIBES[0 if level_e < 0.5 else 1 if level_e < 0.75 else 2]]
     fam = mood_family(llm)
     return None if fam is None else family_fit(fam, mood)
 

@@ -458,6 +458,8 @@ def vibe_fit(llm, mood, level_e=None):
 
 
 def in_vibe(llm, mood, level_e):
+    if mood == "party" and level_e < 0.5 and llm and llm.get("vibes", {}).get("peak", 0) >= IN_VIBE:
+        return False  # a peak-hour banger grooves too, but Groove is the button for before that
     fit = vibe_fit(llm, mood, level_e)
     return fit is not None and fit >= (IN_VIBE if "vibes" in llm and mood != "devotional" else 1.0)
 

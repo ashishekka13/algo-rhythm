@@ -113,11 +113,11 @@ class Planner:
         return 0.5 if fit is None and self.mood is not None else fit
 
     def target(self, level_e):
-        """The energy to aim at: the level's centre, or the middle of the picked vibe's own scored songs (calm songs are
-        rarely at 0.125, and aiming there would leave the vibe to get closer)."""
+        """The energy to aim at: the level's centre, kept within the middle half of the picked vibe's own scored songs
+        (calm songs are rarely at 0.125, and aiming there would leave the vibe to get closer)."""
         own = [s["energy_pct"] for s in self.songs if self.mood is not None and "vibes" in (s.get("llm") or {})
                and dj.in_vibe(s["llm"], self.mood, level_e)]
-        return float(np.median(own)) if own else level_e
+        return float(np.clip(level_e, *np.percentile(own, (25, 75)))) if own else level_e
 
     def intl(self, i):
         return self.songs[i]["file"].startswith(INTL_DIR)

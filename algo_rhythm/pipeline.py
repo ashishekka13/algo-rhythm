@@ -171,6 +171,16 @@ def run_vibes_preview():
     for s in songs:
         log.info("VIBE %s", json.dumps({"file": s["file"], "name": s["name"], "old": old[s["file"]], "new": look(s),
                                         **found.get(s["file"], {})}, ensure_ascii=False))
+    planner = live_plan.Planner(songs, 80)
+    for n, (lv, m) in live_plan.VIBES.items():  # what 15 songs in a row on each button would be
+        planner.mood, level_e = m, live_plan.LEVELS[lv]
+        e = planner.first_song(level_e)
+        played = [e["song"]]
+        while len(played) < 15 and (chain := planner.plan(e["song"], e["window"], set(played[-12:]), level_e)):
+            e = chain[0]
+            played.append(e["song"])
+        log.info("SET %s", json.dumps({"vibe": n, "songs": [[songs[i]["name"], round(songs[i]["energy_pct"], 2),
+                 live_plan.on_button(songs[i], m, level_e)] for i in played]}, ensure_ascii=False))
     log.info("vibe preview: %d of %d answered, nothing saved", len(found), asked)
     return 0 if len(found) == asked else 1
 

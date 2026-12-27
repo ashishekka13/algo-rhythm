@@ -34,6 +34,8 @@ def main():
     assert dj.in_vibe(dance["llm"], "party", 0.375) and not dj.in_vibe(dance["llm"], "party", 0.875)  # groove, not peak
     assert dj.in_vibe(party["llm"], "party", 0.875) and not dj.in_vibe(sad["llm"], "romantic", 0.375)  # no scores: as before
     assert not dj.in_vibe(None, "party", 0.375)
+    banger["llm"]["vibes"] = {"chill": 0.0, "sad": 0.0, "romantic": 0.0, "groove": 0.8, "party": 0.9, "peak": 0.9}
+    assert not dj.in_vibe(banger["llm"], "party", 0.375) and dj.in_vibe(banger["llm"], "party", 0.875)
     # the score decides, not the energy band: a chill song at 0.48 still plays on Chill, and the planner aims at it
     soft["energy_pct"], sad["energy_pct"] = 0.48, 0.48
     assert live_plan.on_button(soft, "chill", 0.125) and not live_plan.on_button(sad, "romantic", 0.125)

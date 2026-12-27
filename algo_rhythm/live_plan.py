@@ -61,6 +61,13 @@ OPEN_MARGIN, OPEN_TOP, OPEN_TEMP = 0.25, 8, 0.08
 NEXT_MARGIN, NEXT_TEMP = 0.12, 0.05
 
 
+def on_button(song, mood, level_e):
+    """Would this song play while a vibe (a mood at an energy level) is held? Its vibe score decides when it has one,
+    since the score already weighs the energy; else the level's band and the mood family."""
+    llm = song.get("llm")
+    return dj.in_vibe(llm, mood, level_e) and ("vibes" in llm or abs(song["energy_pct"] - level_e) <= BAND)
+
+
 def weighted_pick(rng, options, temp):
     """One of options [(score, item), ...] (best first), the higher scores likelier."""
     top = options[0][0]
@@ -102,8 +109,15 @@ class Planner:
 
     def picked(self, i):
         """0..1: how well song i fits the mood the listener picked (1 = that mood); None when on auto."""
-        fam = dj.mood_family(self.songs[i].get("llm"))
-        return None if self.mood is None else 0.5 if fam is None else dj.family_fit(fam, self.mood)
+        fit = None if self.mood is None else dj.vibe_fit(self.songs[i].get("llm"), self.mood, self._level_e)
+        return 0.5 if fit is None and self.mood is not None else fit
+
+    def target(self, level_e):
+        """The energy to aim at: the level's centre, kept within the middle half of the picked vibe's own scored songs
+        (calm songs are rarely at 0.125, and aiming there would leave the vibe to get closer)."""
+        own = [s["energy_pct"] for s in self.songs if self.mood is not None and "vibes" in (s.get("llm") or {})
+               and dj.in_vibe(s["llm"], self.mood, level_e)]
+        return float(np.clip(level_e, *np.percentile(own, (25, 75)))) if own else level_e
 
     def intl(self, i):
         return self.songs[i]["file"].startswith(INTL_DIR)
@@ -111,6 +125,7 @@ class Planner:
     def first_song(self, level_e, start=None, penalty=None):
         """Opening song: right energy for the level, played from its own beginning (longer, so it builds up
         before any mixing starts), preferring a calm start with little singing over it."""
+        self._level_e, level_e = level_e, self.target(level_e)
         best, per_song = None, {}
         for i, s in enumerate(self.songs):
             if start and start.lower() not in s["file"].lower():
@@ -151,8 +166,9 @@ class Planner:
         cur_e = self.songs[prev]["energy_pct"] if prev is not None else goal
         far = abs(cur_e - goal) > 0.15  # the listener wants a different energy: every step must move toward it
         step = min(0.22, 0.5 * abs(cur_e - goal))  # a DJ climbs in 2-3 songs, not 5
-        in_band = lambda i: abs(self.songs[i]["energy_pct"] - self._level_e) <= BAND
-        in_mood = lambda i: self.mood is None or self.picked(i) == 1.0
+        in_band = lambda i: abs(self.songs[i]["energy_pct"] - self._level_e) <= BAND or (
+            self.mood is not None and on_button(self.songs[i], self.mood, self._level_e))
+        in_mood = lambda i: self.mood is None or dj.in_vibe(self.songs[i].get("llm"), self.mood, self._level_e)
         last = (list(self.recent) + [e["song"] for e in st["chain"]])[-INTL_GAP:]
         intl_ok = lambda i: not any(self.intl(j) for j in last) and bases[i][1] == "blend" and bases[i][3] >= INTL_MIN_MATCH
         if toward is not None:  # the song just before a request: chosen for how well it hands over to the request
@@ -247,7 +263,8 @@ class Planner:
 
     def plan(self, prev, prev_w, played, level_e, request=None, slots=REQUEST_SLOTS, h=H, penalty=None):
         """Next `h` entries after song `prev` (playing window `prev_w`). `played` = song indexes to avoid."""
-        self._level_e, self._penalty = level_e, penalty or {}
+        asked, self._level_e, self._penalty = level_e, level_e, penalty or {}
+        level_e = self.target(level_e)
         init = {"chain": [], "total": 0.0, "prev": prev, "prev_w": prev_w, "used": frozenset()}
         cur_e = self.songs[prev]["energy_pct"]
         if request is None:
@@ -279,7 +296,7 @@ class Planner:
             if states and len(states[0]["chain"]) == p:
                 options.append((states[0]["total"] / p + JOIN_W * states[0]["chain"][p - 1]["match"] - LATE_PENALTY * (p - 1), -p, states[0]))
         if not options:
-            return self.plan(prev, prev_w, played, level_e, None, h=h, penalty=penalty)
+            return self.plan(prev, prev_w, played, asked, None, h=h, penalty=penalty)
         _, neg_p, st = max(options, key=lambda o: (o[0], o[1]))
         p = -neg_p
         rest = self._beam(st, [ramp(r_e, level_e, k, 2) for k in range(1, h - p + 1)], played)

@@ -71,6 +71,38 @@ SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "name"
     "moment": {"type": "STRING", "enum": MOMENTS}}}}
 
 
+# How well a song fits each of the six vibe buttons (live_plan.VIBES). Kept apart from PROMPT so songs that already have
+# the other details are only asked this.
+VIBE_VERSION = "vibes-v2"
+VIBES = ["chill", "sad", "romantic", "groove", "party", "peak"]
+VIBE_PROMPT = """You are an experienced Bollywood DJ. Score how well each song fits each vibe, 0.0 to 1.0. A song can fit several.
+Judge the actual recording: its beat, tempo and delivery, not only its lyrics.
+ chill: easy, light, feel-good; background listening, nobody dances
+ sad: heartbreak, longing, loss, regret; what people play when they are low
+ romantic: love song, tender or warm
+ groove: mid-energy, head-nodding, light dancing
+ party: most people are dancing
+ peak: the biggest bangers; the whole room jumps
+Rules:
+ - 0.6 or more means a DJ would play it when that vibe is picked. Use the whole range.
+ - peak 0.6 or more is only for songs saved for the high point of the night; an ordinary dance hit is party.
+ - A slow song of longing or heartbreak is sad (0.6 or more) even when it is also romantic or calm.
+ - A happy or playful soft song is chill, NOT party.
+ - A love song with a strong dance beat is groove or party first, romantic second.
+ - A sad lyric over a dance beat is not sad.
+ - If you do not know this exact song, set confidence below 0.5. Do not guess.
+energy (integer 0-100): how much the recording moves a room, absolute, not relative to this list: 0-25 nobody dances,
+ 25-50 swaying or light dancing, 50-75 most people dance, 75-100 peak hour.
+confidence (0-1): how sure you are you know this exact song.
+Each song has its file name, then what we know of it, then what we measured from the audio (energy and danceability are
+0-1 and rough: trust your knowledge of the song over them). Give each answer the song's number as id, and its file name
+exactly as given in name:
+"""
+VIBE_SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "name", "energy", "confidence"] + VIBES, "properties": {
+    "id": {"type": "INTEGER"}, "name": {"type": "STRING"}, "energy": {"type": "INTEGER"}, "confidence": {"type": "NUMBER"},
+    **{v: {"type": "NUMBER"} for v in VIBES}}}}
+
+
 def ask(model, rows):
     return genai.generate("enrich", PROMPT_VERSION,
                           [{"text": PROMPT + "\n".join(f"{k}. {r['name']} ({r['bpm']:.0f} BPM)" for k, r in enumerate(rows, 1))}], SCHEMA,
@@ -80,6 +112,57 @@ def ask(model, rows):
 def ask_names(model, rows):
     return genai.generate("enrich-names", PROMPT_VERSION, [{"text": NAMES_PROMPT + "\n".join(f"{k}. {r['name']}" for k, r in enumerate(rows, 1))}],
                           NAMES_SCHEMA, timeout=300, model=model)
+
+
+def vibe_row(k, r):
+    old, tag = r["old"], r["tag"]
+    known = " - ".join(x for x in (old.get("title"), old.get("film")) if x)
+    singers = ", ".join(old.get("singers") or [])
+    dance = (tag.get("vibe") or {}).get("danceability")
+    return (f"{k}. {r['name']} | {known}{f' by {singers}' if singers else ''} | {tag['tempo']['bpm']:.0f} BPM, "
+            f"energy {tag['energy']['score']:.2f}" + (f", danceability {dance:.2f}" if dance is not None else ""))
+
+
+def ask_vibes(model, rows):
+    return genai.generate("enrich-vibes", VIBE_VERSION, [{"text": VIBE_PROMPT + "\n".join(vibe_row(k, r) for k, r in enumerate(rows, 1))}],
+                          VIBE_SCHEMA, timeout=300, model=model)
+
+
+def clean_vibes(a):
+    unit = lambda x: round(min(1.0, max(0.0, float(x))), 2)
+    return {"vibes": {v: unit(a[v]) for v in VIBES}, "vibe_energy": unit(a["energy"] / 100), "vibe_confidence": unit(a["confidence"])}
+
+
+def run_vibes(model=MODEL, force=False, save=True):
+    """Database mode: the vibe scores of every active song that has details but no scores yet, added to its answer
+    (song_ai). save=False: only ask. Returns ({file: scores}, asked)."""
+    from sqlalchemy import select
+    from algo_rhythm import db, repository
+    with repository.session() as s:
+        rows = [{"id": song.id, "file": song.file, "name": Path(song.file).stem, "tag": tag, "old": ai.answer}
+                for song, tag, ai in s.execute(select(db.Song, db.SongAnalysis.tag, db.SongAI).join(db.SongAnalysis)
+                                               .join(db.SongAI, db.SongAI.song_id == db.Song.id).where(db.Song.status == "active"))]
+    todo = [r for r in rows if force or "vibes" not in r["old"]]
+    found = {}
+    for i in range(0, len(todo), BATCH):
+        part = todo[i:i + BATCH]
+        try:
+            answers = match(part, ask_vibes(model, part))
+        except QuotaError as e:
+            print(str(e), file=sys.stderr)
+            break
+        except Exception as e:  # keep what is already saved; a rerun continues
+            print(f"vibes {i}-{i + len(part)} failed: {type(e).__name__}: {e}", file=sys.stderr)
+            continue
+        got = {r["id"]: (r["file"], clean_vibes(answers[r["name"].strip().lower()])) for r in part if r["name"].strip().lower() in answers}
+        found.update(got.values())
+        if save:
+            with repository.session() as s:
+                for sid, (_, v) in got.items():
+                    ai = s.get(db.SongAI, sid)
+                    ai.answer = {**ai.answer, **v}
+                s.commit()
+    return found, len(todo)
 
 
 def clean_names(a):

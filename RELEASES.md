@@ -14,7 +14,13 @@
 
 ## Unreleased
 
-Nothing yet.
+### Changed: vibe picker and host page
+- Each vibe has its own icon, so Chill and Sad, and Romantic and Groove, are easy to tell apart.
+- A tapped vibe shows it is switching until the server answers, and the page says a new vibe starts with the next songs.
+- Phones: before the music starts the vibes come first and Play stays at the bottom of the screen.
+- Fixed: Start over showed while it was not available; Play had square corners; a server error said the server could not
+  be reached; the big screen cut off letters such as g and p.
+- Easier to read and tap: brighter small text, a larger "Scan to request a song", 44 px header buttons on touch screens.
 
 ---
 

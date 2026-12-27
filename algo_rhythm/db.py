@@ -213,6 +213,8 @@ class Feedback(Base):
     guest: Mapped[str] = mapped_column(String(64))
     target: Mapped[str] = mapped_column(String(16))  # song | transition
     value: Mapped[str] = mapped_column(String(8))  # up | down
+    reasons: Mapped[list | None] = mapped_column(Json, nullable=True)  # why a mix was rough (mixlearn.REASONS)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)  # the same in the voter's own words
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

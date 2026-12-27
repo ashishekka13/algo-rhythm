@@ -17,7 +17,7 @@ import os
 
 import numpy as np
 
-from algo_rhythm import dj, filler, live, timing, transition
+from algo_rhythm import dj, filler, live, mixlearn, timing, transition
 
 SR = dj.OUT_SR
 _try_pool = concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("TRY_THREADS", "4")),
@@ -142,11 +142,13 @@ class Join:
         self.before, self.overlap, self.nxt, self.nxt_skip, self.info, self.plan = before, overlap, nxt, nxt_skip, info, plan
 
 
-def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda limit: [], say=lambda msg: None):
+def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda limit: [], say=lambda msg: None,
+                overlap_beats=transition.OVERLAP_BEATS, avoid=()):
     """Render the transition from excerpt `a` (playing from sample `skip`; its planner entry `entry`) into nxt_entry,
     measuring it. If a blend has a hole, a bump or two voices, audition other parts of the song (alternatives(limit)
     gives other windows, best first); only if none works, fall back to an echo-out. nxt_entry's window and
-    transition_in are updated to what was used. Returns a Join."""
+    transition_in are updated to what was used. overlap_beats: how long a blend lasts; avoid: start times of parts of
+    the song that went rough here before, tried only when nothing else is left (mixlearn). Returns a Join."""
     seg, beats, seg_voc = a.audio, a.beats, a.voc
     song = songs[nxt_entry["song"]]
     original = nxt_entry["window"]
@@ -165,24 +167,30 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         ex = loaded[k]
         return Excerpt(ex.audio, ex.beats.copy(), ex.voc, copy.deepcopy(ex.p))
 
+    def parts():
+        """The planned part and three others, those that went rough before last."""
+        ws = [original] + alternatives(3)
+        return sorted(ws, key=lambda w: any(abs(w["start_s"] - t) < mixlearn.SAME_PART_S for t in avoid))
+
     nxt = load_in(original)
     kind = nxt_entry["transition_in"]
     if kind == "blend":
         step_a, _ = transition.beat_steps(beats, nxt.beats)
-        if beats[-(transition.OVERLAP_BEATS * step_a + 1)] * SR < skip:
+        if beats[-(overlap_beats * step_a + 1)] * SR < skip:
             kind = nxt_entry["transition_in"] = "echo"  # excerpt too short to hold a blend
     if kind == "blend":
         why = ""
-        tries = [original] + alternatives(3)
+        tries = parts()
         limit = len(tries) - 1  # the last try is taken even if a line is cut, rather than an echo-out
 
         def attempt(n, w):
             """(why it fails or None, the join's parts) for part w of the song (try n)."""
-            nx = nxt if n == 0 else load_in(w)
+            nx = load_in(w)
             plan = {}
             with timing.count("blend_try"):
                 before, overlap, nxt_skip, info = transition.transition(seg, beats, nx.audio, nx.beats, SR, "blend",
-                                                                        seg_voc, nx.voc, plan=plan)
+                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan)
+            info["overlap_beats"] = overlap_beats
             if plan.get("kind") != "blend":  # the incoming excerpt is too short to hold the overlap at this tempo ratio
                 return "short", None
             if info.get("vocal_swap"):
@@ -215,7 +223,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
             if why is None:
                 before, overlap, nxt, nxt_skip, info, plan = got
                 nxt_entry["window"] = tries[n]
-                if n:
+                if tries[n] is not original:
                     say(f"into '{name}': used a different part of the song for a smoother mix")
                 for f in results.values():
                     f.cancel()  # the ones not started yet; those running finish on their own
@@ -225,7 +233,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         kind = nxt_entry["transition_in"] = "echo"
         say(f"into '{name}': {why}{' (tried other parts too)' if n else ''}, used an echo-out")
     # An echo-out is a hard cut, so it matters even more where the incoming song starts: audition parts too.
-    cands = [nxt_entry["window"]] + alternatives(3)
+    cands = parts()
     best = None
     for w in cands:
         nxt_entry["window"] = w
@@ -242,7 +250,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
             break
     _, w, nxt, before, overlap, nxt_skip, info, plan = best
     nxt_entry["window"] = w
-    if w is not cands[0]:
+    if w is not original:
         say(f"into '{name}': used a different part of the song for a cleaner cut")
     if info["in_skip_s"]:  # the song starts later than its window: keep the page's length and the plays log true
         nxt_entry["window"] = {**w, "start_s": w["start_s"] + info["in_skip_s"]}

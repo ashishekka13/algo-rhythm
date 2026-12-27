@@ -108,9 +108,23 @@ def record_feedback(party_id, position, guest, target, value):
                                                  db.Feedback.guest == guest, db.Feedback.target == target))
         if row:
             row.value, row.created_at = value, db.now()
+            if value == "up":
+                row.reasons = row.note = None
         else:
             s.add(db.Feedback(party_id=party_id, position=position, guest=guest, target=target, value=value))
         s.commit()
+
+
+def explain_feedback(party_id, position, guest, reasons, note):
+    """Why this guest called the mix rough. False when they did not."""
+    with session() as s:
+        row = s.scalar(select(db.Feedback).where(db.Feedback.party_id == party_id, db.Feedback.position == position,
+                                                 db.Feedback.guest == guest, db.Feedback.target == "transition",
+                                                 db.Feedback.value == "down"))
+        if row:
+            row.reasons, row.note = reasons, note
+            s.commit()
+        return row is not None
 
 
 def load_embeddings(model=None):

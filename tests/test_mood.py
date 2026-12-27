@@ -47,6 +47,9 @@ def main():
     # breezy: chill 0.8 with groove 0.8 keeps the chill mood, and plays on both buttons
     soft["llm"]["vibes"].update(chill=0.8, groove=0.8, party=0.5)
     assert dj.mood_family(soft["llm"]) == "chill" and dj.in_vibe(soft["llm"], "party", 0.375)
+    from algo_rhythm import enrich
+    for name, fix in enrich.vibe_fixes().items():
+        assert set(fix["vibes"]) == set(enrich.VIBES) and all(0 <= x <= 1 for x in [*fix["vibes"].values(), fix["vibe_energy"]]), name
     print("PASS")
 
 

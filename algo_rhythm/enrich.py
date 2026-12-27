@@ -133,6 +133,12 @@ def clean_vibes(a):
     return {"vibes": {v: unit(a[v]) for v in VIBES}, "vibe_energy": unit(a["energy"] / 100), "vibe_confidence": unit(a["confidence"])}
 
 
+
+def vibe_fixes():
+    """Scores set by ear (vibe_fixes.json: file name without folder and extension -> scores); they win over Gemini's."""
+    return json.loads((Path(__file__).parent / "vibe_fixes.json").read_text())
+
+
 def run_vibes(model=MODEL, force=False, save=True):
     """Database mode: the vibe scores of every active song that has details but no scores yet, added to its answer
     (song_ai). save=False: only ask. Returns ({file: scores}, asked)."""
@@ -142,8 +148,16 @@ def run_vibes(model=MODEL, force=False, save=True):
         rows = [{"id": song.id, "file": song.file, "name": Path(song.file).stem, "tag": tag, "old": ai.answer}
                 for song, tag, ai in s.execute(select(db.Song, db.SongAnalysis.tag, db.SongAI).join(db.SongAnalysis)
                                                .join(db.SongAI, db.SongAI.song_id == db.Song.id).where(db.Song.status == "active"))]
-    todo = [r for r in rows if force or "vibes" not in r["old"]]
-    found = {}
+    fixes = vibe_fixes()
+    fixed = [r for r in rows if r["name"] in fixes]
+    found = {r["file"]: fixes[r["name"]] for r in fixed}
+    if save:
+        with repository.session() as s:
+            for r in fixed:
+                ai = s.get(db.SongAI, r["id"])
+                ai.answer = {**ai.answer, **fixes[r["name"]]}
+            s.commit()
+    todo = [r for r in rows if r["name"] not in fixes and (force or "vibes" not in r["old"])]
     for i in range(0, len(todo), BATCH):
         part = todo[i:i + BATCH]
         try:
@@ -162,7 +176,7 @@ def run_vibes(model=MODEL, force=False, save=True):
                     ai = s.get(db.SongAI, sid)
                     ai.answer = {**ai.answer, **v}
                 s.commit()
-    return found, len(todo)
+    return found, len(todo) + len(fixed)
 
 
 def clean_names(a):

@@ -14,6 +14,26 @@
 
 ## Unreleased
 
+### New: guests choose how to join in
+- The guest page has four ways: **Request** (first, as before), **React**, **Tap along** and **Ask the DJ**. The page
+  remembers the guest's pick. The song stays on top, and below it one question at a time: the mix, then the song.
+- **Tap along:** taps bloom in the big screen's visuals. They travel once a second over the live connection and are added
+  up in one row per guest (`party_guests`), so a long night takes no more storage than a short one.
+- **Wedding or sangeet**, picked on the start page: guests may join Ladkewale or Ladkiwale (the host can rename them under
+  More), and the line between the two along the big screen's bottom edge moves with their taps, counted per person. No
+  other party shows sides.
+- **A card of the night** for every guest when the host ends the party: their taps, side, song and coins as a picture to
+  share or save. It names no other guest. `GET /api/p/CODE/card`, only after the end.
+
+### Changed: a shorter host page
+- During the party: now playing, vibe, the mix with its ratings, Ask your DJ, Request. The switches, visuals, MC location,
+  queue, history and the DJ's reasons are under **More**.
+
+### Fixed: songs that were always echoed out for an uncertain tempo
+- 12 of the 27 flagged songs can blend again. Each was checked by ear and by a second beat tracker, and only songs where
+  the two agree are in `tempo_fixes.json`: 6 had the right beats, 6 get new ones. The other 15 keep the echo-out.
+- **Deploy:** run `python -m algo_rhythm.pipeline tempo` (a job) before the new server starts: it analyses the 6 again.
+
 ### New: the DJ learns from the votes on its mixes
 - Guests can rate the mixes too, not only the host. After "Rough" the page asks what felt off: the songs, the mix, or
   anything in their own words (Gemini sorts the words into the same reasons). Every part is optional.

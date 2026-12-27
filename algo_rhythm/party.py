@@ -46,6 +46,8 @@ RENDER_SLOTS = threading.BoundedSemaphore(int(os.environ.get("RENDER_SLOTS", "2"
 SWAP_MARGIN_S = 4      # a moved-up request must be ready this long before the join it replaces starts
 REACTION_SHOW_S = 6
 VOTES_PER_MIN, REACTS_PER_MIN, REACTS_ALL_PER_MIN = 10, 20, 240
+SIDE_MAX = 20          # characters in a side's name
+TAPS_PER_S = 12        # counted per guest in one update (about a second): nobody taps to a beat faster
 NOTE_MAX = 200         # characters of a voter's own words about a rough mix
 REACTIONS = ("🔥", "❤️", "🙌", "💃", "🎉")
 WORLDS = ("auto", "koi", "lanterns", "flowers", "holi")
@@ -76,10 +78,10 @@ def new_state(level):
                    "last_at": None}}
 
 
-def create(level="medium", owner_id=None, location=None):
+def create(level="medium", owner_id=None, location=None, sides=None):
     """A new party: (code, host key). Only the hash of the key is stored; the host's page keeps the key.
     owner_id: the host account that started it (algo_rhythm.accounts). location: {"city", "country"} (places), what
-    the MC may greet the room by; the host can change it."""
+    the MC may greet the room by; the host can change it. sides: the two sides' names, or None (set_sides)."""
     if level not in live_plan.LEVELS:
         raise ValueError("unknown level")
     key = secrets.token_urlsafe(24)
@@ -88,7 +90,7 @@ def create(level="medium", owner_id=None, location=None):
             code = "".join(secrets.choice(CODE_CHARS) for _ in range(CODE_LEN))
             if not s.scalar(select(db.Party.id).where(db.Party.code == code)):
                 break
-        state = new_state(level)
+        state = {**new_state(level), "sides": side_names(sides)}
         if location:
             state["location"] = {**location, "source": "ip"}
         s.add(db.Party(level=level, code=code, host_key=hash_key(key), state=state, version=0,
@@ -703,12 +705,16 @@ def end(code):
 
 # ---------------------------------------------------------------- guests
 
+def _shown_name(name, limit=24):
+    return "".join(ch for ch in " ".join(name.split())[:limit] if ch.isprintable()) if isinstance(name, str) else ""
+
+
 def request(code, file, by=None, text=None):
     """A request from the song list (by: the name the guest typed, shown as "requested by")."""
     def go(sess, st):
         sess.request(file)
         name = sess.songs[sess.by_file[file]]["name"]
-        who = "".join(ch for ch in " ".join(by.split())[:24] if ch.isprintable()) if isinstance(by, str) else ""
+        who = _shown_name(by)
         if who:
             req = st["requesters"]
             req.pop(name, None)
@@ -794,6 +800,80 @@ def react(code, guest, emoji):
             raise RateLimited("lots of reactions right now; try again in a moment")
         s.add(db.Reaction(party_id=party_id, guest=guest, emoji=emoji))
         s.commit()
+
+
+# ---- tapping along, and a wedding's two sides (Ladkewale and Ladkiwale): a guest may pick one, and their taps count for it
+
+def side_names(names):
+    """A wedding's two sides, cleaned, or None for any other party."""
+    if names is None:
+        return None
+    if not isinstance(names, list) or len(names) != 2:
+        raise ValueError("sides are two names, or null for none")
+    a, b = (_shown_name(n, SIDE_MAX) for n in names)
+    if not a or not b or a.lower() == b.lower():
+        raise ValueError("give the two sides two different names")
+    return [a, b]
+
+
+def set_sides(code, names):
+    """The host renames a wedding's sides. A party started without them does not get them later."""
+    names = side_names(names)
+
+    def go(sess, st):
+        if not st.get("sides") or not names:
+            raise Conflict("only a wedding has two sides")
+        st["sides"] = names
+    act(code, go)
+
+
+def _guest_row(s, party_id, guest):
+    row = s.scalar(select(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest))
+    if row is None:
+        row = db.PartyGuest(party_id=party_id, guest=guest, taps=0)
+        s.add(row)
+    return row
+
+
+def join_side(code, guest, name, side):
+    """A guest picks a side (again: moves there, and their taps with them)."""
+    if not isinstance(guest, str) or not live_guest_id(guest):
+        raise ValueError("bad guest id")
+    if type(side) is not int or side not in (0, 1):
+        raise ValueError("side is 0 or 1")
+    with locked(code) as (row, st):  # the lock: a guest's first tap and first pick may arrive together
+        if not st.get("sides"):
+            raise Conflict("this party has no sides")
+        with repository.session() as s:
+            g = _guest_row(s, row.id, guest)
+            g.side, g.name = side, _shown_name(name) or None
+            s.commit()
+
+
+def add_taps(code, taps):
+    """{guest: taps since the last update}, from the live connections (algo_rhythm.hub). Only while music plays."""
+    with locked(code) as (row, st):
+        if st["status"] != "playing":
+            return
+        with repository.session() as s:
+            for guest, n in taps.items():
+                _guest_row(s, row.id, guest).taps += min(int(n), TAPS_PER_S)
+            s.commit()
+
+
+def cheer_view(party_id, st):
+    """The room's taps: {names, members, taps, share}. share: the first side's part of the energy, by taps per person, so
+    a small side can win. A party without sides: names None and one total."""
+    with repository.session() as s:
+        rows = {side: (int(n), int(t or 0)) for side, n, t in s.execute(
+            select(db.PartyGuest.side, func.count(), func.sum(db.PartyGuest.taps))
+            .where(db.PartyGuest.party_id == party_id).group_by(db.PartyGuest.side))}
+    names = st.get("sides")
+    if not names:
+        return {"names": None, "members": None, "taps": [sum(t for _, t in rows.values())], "share": None}
+    (na, ta), (nb, tb) = rows.get(0, (0, 0)), rows.get(1, (0, 0))
+    a, b = ta / max(1, na), tb / max(1, nb)
+    return {"names": names, "members": [na, nb], "taps": [ta, tb], "share": round(a / (a + b), 3) if a + b else 0.5}
 
 
 def talk(code, text, guest=False, name=None):
@@ -1055,6 +1135,7 @@ def views(code, kinds=(False, True)):
     v["screen"] = {"qr": sc.get("qr", True), "board": sc.get("board", False)}  # older parties: the QR on, the board off
     if v["screen"]["board"]:
         v["leaderboard"] = trivia.board(party_id, 8)
+    v["cheer"] = cheer_view(party_id, st)
     v["host_offline_s"] = host_offline_s(st)
     v["guests_online"], hosts = presence(code)
     v["host_offline"] = st["status"] != "ended" and (v["host_offline_s"] > 0 or not hosts)  # no report, or no host page

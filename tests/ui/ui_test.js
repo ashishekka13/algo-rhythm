@@ -260,6 +260,74 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     g.dom.window.close();
   }
 
+  // the guest's ways to join in, tapping along, and a wedding's two sides (never at any other party)
+  {
+    const posts = [], sent = [];
+    let st = {...base, cheer: {names: null, members: null, taps: [0], share: null}};
+    const serve = async (url, opt) => {
+      if (opt && opt.method === "POST") { posts.push({url, ...JSON.parse(opt.body)}); return {ok: true, json: async () => st}; }
+      return {ok: true, json: async () => (url === "/songs" ? [] : st)};
+    };
+    const live = w => { w.WebSocket = class { constructor() { this.readyState = 0; w.live = this; } send(m) { sent.push(JSON.parse(m)); } close() {} }; w.localStorage.setItem("algo-name", '"Asha"'); };
+    const g = open("/guest", serve, live), t = id => g.D.getElementById(id), way = w => g.D.querySelector(`[data-way="${w}"]`);
+    await wait(300);
+    check("ways: requesting is first, the others wait behind their buttons", !t("way-request").hidden && t("way-react").hidden && t("way-tap").hidden && t("way-talk").hidden);
+    check("sides: a party that is not a wedding never mentions them", t("sidepick").hidden && !t("namedlg").hasAttribute("open") && t("padtext").textContent === "Tap to the beat", t("padtext").textContent);
+    way("tap").click();
+    check("ways: the pick shows and is remembered", !t("way-tap").hidden && t("way-request").hidden && way("tap").getAttribute("aria-pressed") === "true"
+      && g.dom.window.localStorage.getItem("algo-way") === '"tap"');
+    for (let i = 0; i < 3; i++) t("pad").dispatchEvent(new g.dom.window.Event("pointerdown"));
+    g.dom.window.live.readyState = 1;
+    await wait(1100);
+    check("tap: taps are counted and go together over the live connection, not one request each", t("padnote").textContent === "3 taps" && sent.length === 1
+      && sent[0].type === "tap" && sent[0].n === 3 && posts.length === 0, [sent, posts]);
+    g.dom.window.live.readyState = 0;
+    st = {...base, status: "paused", cheer: st.cheer};
+    await wait(1100);
+    check("tap: nothing to tap while the music is paused", t("pad").disabled && t("padtext").textContent === "Paused" && !g.errors.length, g.errors);
+    g.dom.window.close();
+
+    st = {...base, cheer: {names: ["Ladkewale", "Ladkiwale"], members: [3, 1], taps: [30, 30], share: .25}};
+    const w1 = open("/guest", serve, live), w = id => w1.D.getElementById(id);
+    await wait(300);
+    check("sides: at a wedding a guest is asked once, by the sides' names", w("namedlg").hasAttribute("open") && !w("sidepick").hidden && /Ladkewale.*Ladkiwale/.test(w("sidepick").textContent));
+    w1.D.querySelector('#sidepick [data-side="1"]').click();
+    w("nameform").dispatchEvent(new w1.dom.window.Event("submit", {cancelable: true}));
+    await wait(50);
+    check("sides: the pick is sent with the guest's id and name, and the tap button takes the side", posts[0] && posts[0].url === "/side" && posts[0].side === 1
+      && posts[0].name === "Asha" && posts[0].guest.length >= 8 && w("padtext").textContent === "Tap for Ladkiwale" && w("pad").classList.contains("side1") && !w1.errors.length, [posts, w1.errors]);
+    w1.dom.window.close();
+    posts.length = 0;
+    const w2 = open("/guest", serve, live), z = id => w2.D.getElementById(id);
+    await wait(300);
+    z("nameform").dispatchEvent(new w2.dom.window.Event("submit", {cancelable: true}));
+    z("namedlg").removeAttribute("open");
+    await wait(1100);
+    check("sides: a guest may pick neither, and is not asked again", !posts.length && !z("namedlg").hasAttribute("open") && z("padtext").textContent === "Tap to the beat", posts);
+    w2.dom.window.close();
+    const S = open("/presenter", serve);
+    await wait(300);
+    const tug = S.D.getElementById("tug");
+    check("sides: the big screen's line follows the share", !tug.hidden && tug.querySelector(".a").style.flexBasis === "25%" && /Ladkewale3 guests1 guestLadkiwale/.test(tug.textContent), tug.textContent);
+    st = base;
+    await wait(1100);
+    check("sides: gone without them (an older server sends none)", tug.hidden && !S.errors.length && S.D.getElementById("err").textContent === "", S.errors);
+    S.dom.window.close();
+    st = {...base, cheer: {names: null, members: null, taps: [0], share: null}};
+    const H = open("/", serve);
+    await wait(300);
+    const plainHost = H.D.getElementById("sidesform").hidden;
+    st = {...base, cheer: {names: ["Ladkewale", "Ladkiwale"], members: [0, 0], taps: [0, 0], share: .5}};
+    await wait(1100);
+    H.D.getElementById("sidea").value = "Kapoors";
+    H.D.getElementById("sidesform").dispatchEvent(new H.dom.window.Event("submit", {cancelable: true}));
+    await wait(50);
+    const named = posts.find(x => x.url === "/sides");
+    check("host: the families can be renamed at a wedding only; settings sit under More", plainHost && !H.D.getElementById("sidesform").hidden && named && named.names.join() === "Kapoors,Ladkiwale"
+      && named.host && !!H.D.querySelector("#more #triviaswitch") && !H.D.getElementById("more").open && !H.errors.length, [plainHost, named, H.errors]);
+    H.dom.window.close();
+  }
+
   // live reactions: guests send one of five emoji; new ones (not the ones already there on load) rise on guest and presenter screens
   {
     const xposts = [];

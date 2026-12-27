@@ -384,7 +384,8 @@ def create_app():
         if not user:
             return JSONResponse({"error": "Sign in to host a party.", "login": True}, 401)
         where = await run_in_threadpool(places.lookup, client_ip(request))  # city and country only; the IP is not kept
-        code, key = await run_in_threadpool(party.create, data.get("level", "medium"), user["id"], where)
+        code, key = await run_in_threadpool(party.create, data.get("level", "medium"), user["id"], where,
+                                             data.get("sides"))
         log.info("party %s created by %s", code, user["username"])
         return {"code": code, "host_key": key, "host": f"/p/{code}/host", "guest": f"/p/{code}", "screen": f"/p/{code}/screen"}
 
@@ -478,6 +479,27 @@ def create_app():
         await host_of(request, code)
         data = await body(request)
         return await answer(code, lambda: party.set_trivia(code, data.get("on")), host=True)
+
+    @app.post("/api/p/{code}/sides")
+    async def sides(code: str, request: Request):
+        await host_of(request, code)
+        data = await body(request)
+        return await answer(code, lambda: party.set_sides(code, data["names"]), host=True)
+
+    @app.post("/api/p/{code}/side")
+    async def side(code: str, request: Request):
+        check(code)
+        data = await body(request)
+        return await answer(code, lambda: party.join_side(code, data.get("guest"), data.get("name"), data.get("side")))
+
+    @app.get("/api/p/{code}/card")
+    async def card(code: str, guest: str = ""):
+        """A guest's own card of the night, once it has ended (the report stays the host's)."""
+        check(code)
+        pid, st = await run_in_threadpool(party.read, code)
+        if st["status"] != "ended":
+            raise party.Conflict("the party is still on")
+        return JSONResponse(await run_in_threadpool(report.card, pid, guest), headers={"Cache-Control": "no-store"})
 
     @app.post("/api/p/{code}/answer")
     async def trivia_answer(code: str, request: Request):

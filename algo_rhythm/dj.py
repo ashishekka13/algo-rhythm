@@ -169,6 +169,7 @@ def finalize(songs):
                 vals = np.array([vibes[i][key] for i in with_vibe])
                 out[with_vibe] = vals.argsort(kind="stable").argsort() / max(1, len(with_vibe) - 1)
             return out
+        tempo_fixes = tagger.tempo_fixes()
         val_pct, dance_pct, acou_pct = pct("valence"), pct("danceability"), pct("acousticness")
         for i, s in enumerate(songs):
             v = vibes[i]
@@ -185,7 +186,9 @@ def finalize(songs):
             s["mood"] = mood_family(s.get("llm")) or (f"{warm}/{drive}" if v else "n/a")  # Gemini's family when known
             s["timbre"] = timbre[i]
             # feature_study: blends with a flagged song drifted off the beat 73% of the time (30% otherwise)
-            s["tempo_uncertain"] = "tempo_disagreement" in s["quality"]["flags"]
+            fix = tempo_fixes.get(Path(s["file"]).stem)  # checked by ear; "kick" counts once the song has those beats
+            s["tempo_uncertain"] = "tempo_disagreement" in s["quality"]["flags"] and not (
+                fix == "ok" or fix == "kick" and s["tempo"].get("fix") == "kick")
             s["name"] = display_name(s, s.get("llm"))
 
 

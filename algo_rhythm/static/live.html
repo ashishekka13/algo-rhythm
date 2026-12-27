@@ -323,6 +323,14 @@
   .node .num { color:var(--ink); font-size:15px; }
   @media (max-width:640px) { .blend { grid-template-columns:1fr; } .blend .side.to { text-align:left; } .side.to .flow { justify-content:flex-start; } .node { flex-direction:row; justify-content:center; } }
 
+  /* Host: what is not needed mid-party */
+  .more { border:0; margin-top:20px; padding:0; }
+  .more > summary { min-height:56px; padding:10px 20px; border:1px solid var(--line); border-radius:var(--radius-inner); font-size:18px; }
+  .more > summary small { font-size:14px; font-weight:400; color:var(--ink-2); margin-left:8px; }
+  .switches { display:flex; flex-wrap:wrap; gap:8px; }
+  .sidesrow { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; margin-top:14px; }
+  .sidesrow .label, .sidesrow .hint { grid-column:1 / -1; }
+
   /* Layout */
   /* phones, before the music starts: the vibe comes first, then Play, as the status line says */
   @media (max-width:560px) {
@@ -407,10 +415,54 @@
   .count { font-variant-numeric:tabular-nums; transition:opacity .4s ease; }
   html.offline .count { opacity:.4; }
 
-  /* Guest */
-  #v-guest { max-width:1240px; }
-  .stage { position:relative; overflow:hidden; padding:0; min-height:440px; display:flex; }
-  #v-guest .title { font-size:clamp(44px, 7vw, 80px); }
+  /* Guest: the song on top, the guest's own way of joining in below it, the ways to choose from at the thumb */
+  .side0 { --side:#F5B942; } .side1 { --side:#FF7AB6; }   /* haldi and rani pink; dark text on both */
+  #v-guest { max-width:600px; padding-bottom:0; }
+  #v-guest main { display:flex; flex-direction:column; gap:14px; min-height:calc(100dvh - 78px); }
+  .stage { position:relative; overflow:hidden; padding:0; display:flex; flex:none; }
+  .stage .over { padding:16px 18px; gap:4px; }
+  .stage .over .spacer, .stage .nowhead, .stage .times, .stage #upart, html.st-idle .stage .track, .stage .sub:empty { display:none; }
+  #v-guest .title { font-size:clamp(26px, 7.6vw, 40px); }
+  .stage .sub { font-size:16px; min-height:0; }
+  .stage .track { margin-top:10px; }
+  .stage .upnext { margin-top:8px; padding:0; border:0; background:none; }
+  .stage .upnext > div:not(.art) { display:flex; gap:8px; align-items:baseline; }
+  .stage .upnext .label { flex:none; letter-spacing:0; text-transform:none; font-size:14px; }
+  .stage .upnext .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15px; }
+  .stage .upnext .count { font-size:15px; flex:none; }
+  html:not(.st-idle) #v-guest .stage .meta { display:none; }   /* BPM and key are the DJ's business */
+  .way { flex:1 1 auto; display:flex; flex-direction:column; min-height:220px; min-width:0; }
+  #way-request #results { max-height:none; }
+  #way-react .reacts { flex:1; margin:0; display:grid; grid-template-columns:repeat(6, 1fr); }
+  #way-react .reacts button { grid-column:span 2; min-height:88px; font-size:44px; }
+  #way-react .reacts button:nth-child(n+4) { grid-column:span 3; }
+  #pad { flex:1; min-height:220px; border:0; border-radius:var(--radius-card); background:var(--side, var(--acc)); color:#09090B; position:relative; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #pad b { font-size:clamp(30px, 9vw, 44px); letter-spacing:-.03em; line-height:1.05; } #pad b, #pad span { position:relative; z-index:1; } #pad span { font-size:17px; font-weight:600; min-height:1.4em; }
+  #pad:disabled { background:rgba(245,248,255,.1); color:var(--ink-2); opacity:1; cursor:default; }
+  #pad i { position:absolute; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; background:#fff; opacity:0; pointer-events:none; }
+  .dock { position:sticky; bottom:0; z-index:10; display:grid; grid-template-columns:repeat(4, 1fr); background:var(--bg); margin:0 -16px;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); }
+  .dock button { display:flex; flex-direction:column; align-items:center; gap:4px; min-height:56px; padding:6px 2px; border:0; border-radius:var(--radius-inner); background:none; color:var(--ink-2); font-size:13px; font-weight:600; }
+  .dock svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .dock button[aria-pressed="true"] { color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent); }
+  #v-guest .fb { display:grid; gap:8px; flex:none; }
+  #v-guest .fb h2 { font-size:16px; letter-spacing:0; }
+  #v-guest .fbb { min-height:50px; font-size:16px; }
+  #v-guest .fbmix:not([hidden]) { margin:0; padding:0; border:0; gap:8px; }
+  #v-guest .fbmix .rn { font-size:14px; }
+  #v-guest .fb.askmix > h2, #v-guest .fb.askmix > .fbrow, #v-guest .fb:not(.askmix) > .fbmix { display:none; }   /* one question at a time */
+  #sidepick { border:0; margin:6px 0 0; padding:0; min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #sidepick legend { padding:0 0 8px; font-weight:600; }
+  #sidepick button { min-height:64px; border-radius:var(--radius-inner); border:2px solid var(--side); background:none; color:var(--ink); font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+  #sidepick button[data-side="0"] { --side:#F5B942; } #sidepick button[data-side="1"] { --side:#FF7AB6; }
+  #sidepick button[aria-pressed="true"] { background:var(--side); color:#09090B; }
+  #sidepick .hint { grid-column:1 / -1; }
+  dialog#card { width:min(420px, calc(100vw - 32px)); max-height:calc(100dvh - 24px); border:0; border-radius:var(--radius-card); background:var(--bg); color:var(--ink); padding:18px; text-align:center; }
+  dialog#card::backdrop { background:rgba(0,0,0,.8); }
+  dialog#card h2 { justify-content:center; font-size:22px; margin:0 0 12px; }
+  #cardimg { display:block; width:auto; max-width:100%; height:min(64dvh, 620px); margin:0 auto 14px; border-radius:14px; }
+  .cardbtns .btn { min-height:52px; width:100%; font-size:17px; }
   .upnext { margin-top:14px; display:flex; gap:12px; align-items:center; padding:12px 14px; border-radius:var(--radius-inner);
     background:rgba(9,9,11,.55); border:1px solid var(--line); }
   .upnext .art { width:48px; border-radius:12px; }
@@ -462,7 +514,7 @@
   /* Who asked for the song on air */
   .by { display:inline-flex; align-self:flex-start; align-items:center; gap:8px; margin-top:6px; padding:6px 14px; border-radius:var(--radius-pill);
     background:rgba(242,184,75,.16); color:var(--warn); font-weight:600; font-size:15px; }
-  #v-presenter .by { font-size:clamp(16px, 1.7vw, 38px); padding:.35em .9em; margin:0 0 1.4vh; }
+  #v-presenter .by { background:#33260F; font-size:clamp(16px, 1.7vw, 38px); padding:.35em .9em; margin:0 0 1.4vh; }
   /* Guest: live reactions and the request's place in the queue */
   .reacts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .reacts button { flex:1; min-width:52px; min-height:52px; border-radius:var(--radius-inner); border:1px solid var(--line); background:rgba(9,9,11,.55); font-size:24px; line-height:1;
@@ -514,6 +566,12 @@
   #v-presenter .sub { font-size:clamp(18px, 2vw, 44px); }
   #v-presenter .meta { font-size:clamp(14px, 1.2vw, 26px); }
   #v-presenter .track { height:clamp(4px, .6vh, 10px); margin-top:2vh; }
+  /* A wedding: the bottom edge belongs to the two sides, and the line between them moves with their taps */
+  .tug { position:absolute; z-index:3; left:0; right:0; bottom:0; height:clamp(44px, 8vh, 130px); display:flex; color:#09090B; font-size:clamp(18px, 3.4vh, 56px); overflow:hidden; }
+  .tug > div { display:flex; align-items:center; gap:.6em; padding:0 4vw; min-width:0; white-space:nowrap; transition:flex-basis .9s var(--ease); flex:0 0 50%; }
+  .tug .a { background:#F5B942; } .tug .b { background:#FF7AB6; justify-content:flex-end; }
+  .tug b { letter-spacing:-.02em; } .tug span { font-size:.6em; font-weight:600; }
+  #v-presenter.has-sides .p-bl, #v-presenter.has-sides .p-br { bottom:calc(5vh + clamp(44px, 8vh, 130px)); }
   .p-br { right:4vw; bottom:5vh; width:min(28vw, 620px); min-width:240px; }
   .p-br .glass { padding:clamp(14px, 1.4vw, 32px); }
   .p-br .n { font-size:clamp(18px, 1.8vw, 40px); font-weight:650; letter-spacing:-.02em; line-height:1.15; overflow-wrap:anywhere; }
@@ -557,6 +615,13 @@
   .authform .btn { min-height:48px; margin-top:8px; }
   .btn.primary { background:var(--acc); color:#09090B; border:0; }
   .hint, .switch, .who { color:var(--ink-2); font-size:14px; margin:0; }
+  .night { border:0; margin:0; padding:0; min-width:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; }
+  .night legend { padding:0 0 8px; font-weight:600; }
+  .night label { display:flex; gap:12px; align-items:center; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-inner); cursor:pointer; }
+  .night label:has(input:checked) { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 12%, transparent); }
+  .night label:has(input:focus-visible) { outline:2px solid var(--acc); outline-offset:2px; }
+  .night input { width:20px; height:20px; flex:none; accent-color:var(--acc); }
+  .night span { font-size:14px; color:var(--ink-2); } .night b { display:block; font-size:17px; color:var(--ink); }
   .linkbtn { background:none; border:0; padding:4px 2px; color:var(--acc); font:inherit; font-weight:600; cursor:pointer; text-decoration:underline; }
   #signedin { display:grid; gap:12px; }
   dialog#namedlg { max-width:min(420px, calc(100vw - 32px)); border:1px solid var(--line); border-radius:var(--radius-card);
@@ -628,7 +693,7 @@ function algoSting(ctx, t0, volume) {
     const thump = (t, f0, f1, dur, level) => {                       // a pitched-down sine: the body of a hit
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .6);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + .006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      g.gain.setValueAtTime(0.01, t); g.gain.exponentialRampToValueAtTime(level, t + .006); g.gain.exponentialRampToValueAtTime(0.01, t + dur);
       o.connect(g); send(g); o.start(t); o.stop(t + dur + .05);
     };
     const click = (t, dur, level, hz) => {                           // a short filtered noise: the attack
@@ -644,7 +709,7 @@ function algoSting(ctx, t0, volume) {
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass";                 // the chord, opening up then settling
     lp.frequency.setValueAtTime(220, dum); lp.frequency.exponentialRampToValueAtTime(1400, dum + .12); lp.frequency.exponentialRampToValueAtTime(380, dum + 2.2);
     const cg = ctx.createGain();
-    cg.gain.setValueAtTime(0.0001, dum); cg.gain.exponentialRampToValueAtTime(.22, dum + .03); cg.gain.exponentialRampToValueAtTime(0.0001, dum + 2.6);
+    cg.gain.setValueAtTime(0.01, dum); cg.gain.exponentialRampToValueAtTime(.22, dum + .03); cg.gain.exponentialRampToValueAtTime(0.01, dum + 2.6);
     lp.connect(cg); send(cg);
     for (const [hz, det] of [[58.27, 0], [116.54, -6], [138.59, 5], [174.61, -4], [233.08, 7]]) {   // B-flat minor, wide
       const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz; o.detune.value = det;
@@ -733,6 +798,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <h2 id="h-start">Start a party</h2>
     <div id="signedin" hidden>
       <p class="who">Signed in as <b id="whoami"></b> · <button type="button" class="linkbtn" id="signout">Sign out</button></p>
+      <fieldset class="night" id="night">
+        <legend>What is it tonight?</legend>
+        <label><input type="radio" name="night" value="party" checked><span><b>House party</b>Guests request, react and vote</span></label>
+        <label><input type="radio" name="night" value="wedding"><span><b>Wedding or sangeet</b>The same, plus Ladkewale and Ladkiwale</span></label>
+      </fieldset>
       <button id="startparty" type="button">Start a party on this device</button>
     </div>
     <form id="loginform" class="authform" hidden>
@@ -785,19 +855,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     </nav>
     <div class="hchips">
     <span class="chip" id="guestcount" title="Guests with the party open on their phones">0 guests</span>
-    <button type="button" class="chip" id="lowpower" role="switch" aria-checked="true"
-      title="Low power: no visuals on this screen, so the music plays smoothly. The big screen keeps them.">Low power</button>
     <span class="invitewrap">
       <button type="button" class="chip mono" id="partycode" aria-expanded="false" aria-controls="invite" title="Show the QR code guests scan to join"></button>
       <div class="glass invite" id="invite" hidden><img class="qr" id="inviteqr" alt="QR code: scan to join the party">
         <div class="code" id="invitecode"></div><div class="hint">Guests scan this to join and request songs</div></div>
     </span>
-    <button type="button" class="chip" id="triviaswitch" role="switch" aria-checked="false"
-      title="Song trivia: a question per song on the big screen, guests answer on their phones for coins">Trivia</button>
-    <button type="button" class="chip" id="boardswitch" role="switch" aria-checked="false"
-      title="Show the trivia leaderboard along one side of the big screen">Leaderboard</button>
-    <button type="button" class="chip" id="qrswitch" role="switch" aria-checked="true"
-      title="Show or hide the join QR code on the big screen">QR on big screen</button>
     <span class="chip num" id="timer">Session not started</span>
     <button type="button" class="chip" id="endparty" hidden
       title="Stop the music and see the report for tonight">End session</button>
@@ -833,23 +895,6 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
           <h2 id="h-energy">Vibe <small>taller bar, more energy</small></h2>
           <div class="levels" id="levels" role="group" aria-label="Vibe: energy and mood"></div>
           <div id="holding"></div>
-          <div class="visrow">
-            <label class="label" for="vis">Visuals</label>
-            <select id="vis">
-              <option value="auto">Auto (follows the song)</option><option value="koi">Koi</option><option value="lanterns">Lanterns</option>
-              <option value="flowers">Flowers</option><option value="holi">Holi</option>
-            </select>
-          </div>
-          <form id="locform" class="locrow">
-            <label class="label" for="mcloc">MC location</label>
-            <input id="mcloc" type="text" maxlength="120" placeholder="City, Country" autocomplete="off">
-            <button class="btn" type="submit">Save</button>
-            <p class="hint" id="lochint"></p>
-          </form>
-        </section>
-        <section class="glass" aria-labelledby="h-played">
-          <h2 id="h-played">Played so far</h2>
-          <div id="history"></div>
         </section>
       </div>
     </div>
@@ -902,6 +947,47 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       </section>
     </div>
 
+    <details class="more" id="more">
+      <summary><span>More <small>screen and party settings, the queue, why each song</small></span></summary>
+      <div class="row r2">
+        <section class="glass" aria-labelledby="h-set">
+          <h2 id="h-set">Party settings</h2>
+          <div class="switches">
+    <button type="button" class="chip" id="triviaswitch" role="switch" aria-checked="false"
+      title="Song trivia: a question per song on the big screen, guests answer on their phones for coins">Trivia</button>
+    <button type="button" class="chip" id="boardswitch" role="switch" aria-checked="false"
+      title="Show the trivia leaderboard along one side of the big screen">Leaderboard</button>
+    <button type="button" class="chip" id="qrswitch" role="switch" aria-checked="true"
+      title="Show or hide the join QR code on the big screen">QR on big screen</button>
+    <button type="button" class="chip" id="lowpower" role="switch" aria-checked="true"
+      title="Low power: no visuals on this screen, so the music plays smoothly. The big screen keeps them.">Low power</button>
+          </div>
+          <div class="visrow">
+            <label class="label" for="vis">Visuals</label>
+            <select id="vis">
+              <option value="auto">Auto (follows the song)</option><option value="koi">Koi</option><option value="lanterns">Lanterns</option>
+              <option value="flowers">Flowers</option><option value="holi">Holi</option>
+            </select>
+          </div>
+          <form id="locform" class="locrow">
+            <label class="label" for="mcloc">MC location</label>
+            <input id="mcloc" type="text" maxlength="120" placeholder="City, Country" autocomplete="off">
+            <button class="btn" type="submit">Save</button>
+            <p class="hint" id="lochint"></p>
+          </form>
+          <form id="sidesform" class="sidesrow" hidden>
+            <span class="label">The two families</span>
+            <label class="sr" for="sidea">First side</label><input id="sidea" type="text" maxlength="20" placeholder="Ladkewale" autocomplete="off">
+            <label class="sr" for="sideb">Second side</label><input id="sideb" type="text" maxlength="20" placeholder="Ladkiwale" autocomplete="off">
+            <button class="btn" type="submit" >Save</button>
+            <p class="hint">What the big screen and the phones call them. Guests may pick a side, and their taps move the line on the big screen.</p>
+          </form>
+        </section>
+        <section class="glass" aria-labelledby="h-played">
+          <h2 id="h-played">Played so far</h2>
+          <div id="history"></div>
+        </section>
+      </div>
     <section class="row" aria-labelledby="h-journey">
       <h2 id="h-journey">Coming up</h2>
       <div class="journey" id="journey"></div>
@@ -918,6 +1004,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
         <div id="log"></div>
       </section>
     </div>
+    </details>
   </main>
 </div>
 </template>
@@ -930,8 +1017,19 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <form id="nameform" method="dialog">
       <label class="sr" for="guestname">Your name</label>
       <input id="guestname" type="text" maxlength="24" placeholder="Your name" autocomplete="nickname" required>
+      <fieldset id="sidepick" hidden>
+        <legend>Whose side are you on tonight?</legend>
+        <button type="button" data-side="0" aria-pressed="false"></button><button type="button" data-side="1" aria-pressed="false"></button>
+        <p class="hint">Your taps count for your side. Or leave it and just enjoy the party.</p>
+      </fieldset>
       <button class="btn primary" type="submit">Join the party</button>
     </form>
+  </dialog>
+  <dialog id="card" aria-labelledby="card-h">
+    <h2 id="card-h">That's a wrap</h2>
+    <img id="cardimg" alt="">
+    <div class="cardbtns"><button type="button" class="btn primary" id="cardshare">Share your night</button></div>
+    <p class="hint" id="cardmsg" role="status"></p>
   </dialog>
   <header class="top">
     <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
@@ -958,7 +1056,6 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
           <div><div class="label" id="uplabel">Up next</div><div class="n" id="upname"></div></div>
           <span class="count" id="count"></span>
         </div>
-        <div class="reacts" id="reacts" role="group" aria-label="Send a reaction to the big screen"></div>
       </div>
     </section>
     <div id="gtoast" role="status" hidden><b id="gtres"></b><p id="gtfact"></p></div>
@@ -969,7 +1066,34 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <p class="hint" id="gtnote"></p>
       <span class="coins" id="gtcoins" hidden>0</span>
     </section>
-    <section class="glass row fb" id="fb" aria-labelledby="h-fb" hidden>
+    <section class="way" id="way-request" aria-labelledby="h-req">
+      <h2 id="h-req">Request a song</h2>
+      <label class="sr" for="q">Search songs</label>
+      <input id="q" type="search" placeholder="Type a song name" autocomplete="off">
+      <ul id="results"></ul>
+      <div id="reqmsg" aria-live="polite"></div>
+      <div id="mine" aria-live="polite"></div>
+      <div id="who" hidden><label class="sr" for="byname">Your name</label>
+        <input id="byname" type="text" maxlength="24" placeholder="Your name for the big screen" autocomplete="nickname"></div>
+    </section>
+    <section class="way" id="way-react" aria-labelledby="h-react" hidden>
+      <h2 id="h-react">Send it to the big screen</h2>
+      <div class="reacts" id="reacts" role="group" aria-label="Send a reaction to the big screen"></div>
+    </section>
+    <section class="way" id="way-tap" aria-label="Tap along" hidden>
+      <button type="button" id="pad"><b id="padtext">Tap to the beat</b><span id="padnote"></span></button>
+    </section>
+    <section class="way" id="way-talk" aria-labelledby="h-talk" hidden>
+      <h2 id="h-talk">Ask the DJ</h2>
+      <form id="talkform" class="talk">
+        <label class="sr" for="talk">Tell the DJ what you want</label>
+        <input id="talk" type="text" maxlength="300" placeholder="e.g. kuch romantic bajao, or play Kesariya" autocomplete="off">
+        <button id="talkmic" class="btn" type="button" aria-pressed="false" title="Speak instead of typing" hidden>Speak</button>
+        <button id="talksend" class="btn" type="submit">Send</button>
+      </form>
+      <div id="talkreply" class="reply" aria-live="polite"></div>
+    </section>
+    <section class="fb" id="fb" aria-labelledby="h-fb" hidden>
       <h2 id="h-fb">How is this song?</h2>
       <div class="fbrow" role="group" aria-label="This song">
         <button type="button" class="fbb" data-t="song" data-v="up" aria-pressed="false">👍 Loving it</button>
@@ -986,26 +1110,12 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <form class="fbwhy" id="fbwhy" hidden></form>
       <div class="fbthanks" id="fbthanks" aria-live="polite"></div>
     </section>
-    <section class="glass row" aria-labelledby="h-req">
-      <h2 id="h-req">Request a song</h2>
-      <label class="sr" for="q">Search songs</label>
-      <input id="q" type="search" placeholder="Type a song name" autocomplete="off">
-      <ul id="results"></ul>
-      <div id="reqmsg" aria-live="polite"></div>
-      <div id="mine" aria-live="polite"></div>
-      <div id="who" hidden><label class="sr" for="byname">Your name</label>
-        <input id="byname" type="text" maxlength="24" placeholder="Your name for the big screen" autocomplete="nickname"></div>
-    </section>
-    <section class="glass row" aria-labelledby="h-talk">
-      <h2 id="h-talk">Ask the DJ</h2>
-      <form id="talkform" class="talk">
-        <label class="sr" for="talk">Tell the DJ what you want</label>
-        <input id="talk" type="text" maxlength="300" placeholder="e.g. kuch romantic bajao, or play Kesariya" autocomplete="off">
-        <button id="talkmic" class="btn" type="button" aria-pressed="false" title="Speak instead of typing" hidden>Speak</button>
-        <button id="talksend" class="btn" type="submit">Send</button>
-      </form>
-      <div id="talkreply" class="reply" aria-live="polite"></div>
-    </section>
+    <nav class="dock" id="ways" aria-label="How do you want to join in?">
+      <button type="button" data-way="request" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l10-2v12.5M6.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM16.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>Request</button>
+      <button type="button" data-way="react" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/></svg>React</button>
+      <button type="button" data-way="tap" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>Tap along</button>
+      <button type="button" data-way="talk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>Ask the DJ</button>
+    </nav>
   </main>
 </div>
 </template>
@@ -1037,6 +1147,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <p class="fact" id="ptfact" hidden></p>
     <ol class="board" id="ptboard" hidden></ol>
   </section>
+  <div class="tug" id="tug" aria-label="The two sides" hidden><div class="a"><b></b><span></span></div><div class="b"><span></span><b></b></div></div>
   <aside class="pboard" id="pboard" aria-label="Trivia leaderboard" hidden>
     <div class="label">Trivia leaderboard</div>
     <ol id="pboardlist"></ol>
@@ -1056,6 +1167,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
 <script src="/static/player.js"></script>
 <script>
 const API = 3;                                   // must match the server; if not, the page asks for a reload
+const SIDES = ["Ladkewale", "Ladkiwale"];         // a wedding's two sides; the host can rename them
 const LEVELS = ["low", "medium", "high", "max"]; // drawn even before the server has answered
 // /  landing   /p/CODE  guest   /p/CODE/host  the host (plays the music)   /p/CODE/screen  the big screen
 const ROUTE = /^\/p\/([A-Za-z0-9]{4,12})(?:\/(host|screen))?\/?$/.exec(location.pathname);
@@ -1350,7 +1462,7 @@ function drawNow(s) {
       {duration: 520, easing: "cubic-bezier(.23,1,.32,1)"});
   shownNow = title;
   $("nowsub").textContent = film;
-  $("nowinfo").textContent = n ? meta(n) : VIEW === "guest" ? "Request a song below while the DJ gets ready." : VIEW === "presenter" ? (s.screen && s.screen.qr === false ? "The music starts soon." : "Scan the code to pick the first songs.") : "";
+  $("nowinfo").textContent = n ? meta(n) : VIEW === "guest" ? "Pick a song while the DJ gets ready." : VIEW === "presenter" ? (s.screen && s.screen.qr === false ? "The music starts soon." : "Scan the code to pick the first songs.") : "";
   ifEl("nowlabel", l => l.hidden = !n);
   ifEl("nowby", b => {                                // "Requested by Priya": pops in when a requested song takes over
     const by = n && n.by ? `Requested by ${n.by}` : "";
@@ -1524,6 +1636,8 @@ function drawFeedback(s) {
   const n = (id, v) => ifEl(id, e => e.textContent = v ? String(v) : "");
   n("songup", f && f.song && f.song.up); n("songdown", f && f.song && f.song.down);
   n("mixup", f && f.mix && f.mix.up); n("mixdown", f && f.mix && f.mix.down);
+  // a guest gets one question at a time, in one place: the mix until it is rated, then the song
+  if (VIEW === "guest") box.classList.toggle("askmix", !!whyPos || !!fbNow.transition && !votes[`transition:${fbNow.transition}`]);
   for (const b of box.querySelectorAll(".fbb")) b.setAttribute("aria-pressed", votes[`${b.dataset.t}:${fbNow[b.dataset.t]}`] === b.dataset.v);
 }
 // after "Rough": what felt off? The songs, the mix or both, in taps or in their own words; every part is optional
@@ -1601,8 +1715,130 @@ function reactSetup() {
   }
 }
 
+// ---- guest: the ways to join in. The guest picks one (kept in this browser); requesting is the first.
+function waySetup() {
+  const go = w => {
+    for (const b of $("ways").children) { const on = b.dataset.way === w; b.setAttribute("aria-pressed", String(on)); $("way-" + b.dataset.way).hidden = !on; }
+  };
+  for (const b of $("ways").children) b.onclick = () => { go(b.dataset.way); store("algo-way", b.dataset.way); };
+  if ($("way-" + store("algo-way"))) go(store("algo-way"));
+  $("pad").addEventListener("pointerdown", tap);
+  $("pad").addEventListener("click", e => { if (e.detail === 0) tap(e); });   // the keyboard; a finger already counted
+  setInterval(() => {                                 // the taps go once a second, over the live connection
+    if (!taps || !sock || sock.readyState !== 1) return;
+    sock.send(JSON.stringify({type: "tap", n: Math.min(12, taps)})); taps = 0;
+  }, 1000);
+}
+let taps = 0, tapsAll = 0;
+function tap(e) {
+  const pad = $("pad");
+  if (pad.disabled) return;
+  taps++; tapsAll++;
+  $("padnote").textContent = `${tapsAll} tap${tapsAll === 1 ? "" : "s"}`;
+  if (calm() || !pad.animate) return;
+  const r = pad.getBoundingClientRect(), dot = el("i");
+  dot.style.left = `${e.clientX ? e.clientX - r.left : r.width / 2}px`; dot.style.top = `${e.clientY ? e.clientY - r.top : r.height / 2}px`;
+  pad.append(dot);
+  dot.animate([{transform: "scale(.3)", opacity: .7}, {transform: "scale(2.6)", opacity: 0}], {duration: 520, easing: "cubic-bezier(.16,1,.3,1)"}).onfinish = () => dot.remove();
+}
+
+// ---- the room's taps, and a wedding's two sides (s.cheer; an older server sends none)
+const mySide = () => { const x = store("algo-side-" + CODE); return x === 0 || x === 1 ? x : null; };
+let sideAsked = false, seenTaps = null;
+function drawCheer(s) {
+  const c = s.cheer, names = c && c.names;
+  ifEl("pad", p => {                                  // guest
+    const on = s.status === "playing", side = names ? mySide() : null;
+    p.disabled = !on; p.classList.toggle("side0", side === 0); p.classList.toggle("side1", side === 1);
+    $("padtext").textContent = !on ? (s.status === "paused" ? "Paused" : "Tap along once the music starts") : side !== null ? `Tap for ${names[side]}` : "Tap to the beat";
+    $("sidepick").hidden = !names;
+    if (!names) return;
+    for (const b of $("sidepick").querySelectorAll("button")) b.textContent = names[b.dataset.side];
+    if (sideAsked || store("algo-side-" + CODE) !== null) return;
+    sideAsked = true;                                 // a guest whose name we know is asked once; "neither" is an answer too
+    if (!$("namedlg").open) $("hname").click();
+  });
+  ifEl("tug", box => {                                // big screen
+    box.hidden = !names; $("v-presenter").classList.toggle("has-sides", !!names);
+    if (names) [".a", ".b"].forEach((q, i) => {
+      const d = box.querySelector(q), part = Math.max(.25, Math.min(.75, i ? 1 - c.share : c.share));   // both names stay readable
+      d.style.flexBasis = `${part * 100}%`; d.querySelector("b").textContent = names[i];
+      d.querySelector("span").textContent = c.members[i] ? `${c.members[i]} guest${c.members[i] === 1 ? "" : "s"}` : "";
+    });
+    if (!c) return;
+    if (seenTaps && seenTaps.length === c.taps.length) c.taps.forEach((n, i) => {   // new taps bloom, on their side's half
+      const half = c.taps.length === 2 ? .5 : 1;
+      for (let k = Math.min(5, n - seenTaps[i]); k > 0; k--) setTimeout(() => {
+        const at = (i + Math.random()) * half;        // above the song's name on the left, above "up next" on the right
+        G.tap && G.tap(at, at < .6 ? .06 + Math.random() * .26 : .3 + Math.random() * .32);
+      }, Math.random() * 900);
+    });
+    seenTaps = c.taps;
+  });
+  ifEl("sidesform", f => {                            // host
+    f.hidden = !names;                                // only at a wedding
+    if (names && !f.contains(document.activeElement)) { $("sidea").value = names[0]; $("sideb").value = names[1]; }
+  });
+}
+
+// ---- a guest's card of the night, once it has ended: one splash of colour for every tap they gave (no taps: one for every song)
+let cardOn = false;
+async function showCard() {
+  if (cardOn) return;
+  cardOn = true;
+  try {
+    const r = await fetch(apiPath(`/card?guest=${encodeURIComponent(guestId())}`));
+    if (!r.ok) throw new Error(r.status);
+    const c = await r.json(), cv = el("canvas"), said = await paintCard(cv, c);
+    const blob = await new Promise(done => cv.toBlob(done, "image/png")), file = new File([blob], "algo-rhythm-night.png", {type: "image/png"});
+    const url = URL.createObjectURL(blob), canShare = !!(navigator.canShare && navigator.canShare({files: [file]}));
+    $("cardimg").src = url; $("cardimg").alt = said;
+    $("cardshare").textContent = canShare ? "Share your night" : "Save the picture";
+    $("cardshare").onclick = async () => {
+      if (canShare) { try { await navigator.share({files: [file]}); } catch (e) { if (e.name !== "AbortError") $("cardmsg").textContent = "Sharing did not work. Press and hold the picture to save it."; } return; }
+      const a = el("a"); a.href = url; a.download = file.name; a.click();
+      $("cardmsg").textContent = "Saved to your downloads.";
+    };
+    $("card").addEventListener("cancel", ev => ev.preventDefault());
+    $("card").showModal();
+  } catch (e) { block("ended", true); }               // no card: the plain goodbye
+}
+async function paintCard(cv, c) {
+  const W = 1080, H = 1920, x = cv.getContext("2d"), M = 84, side = c.side, name = side !== null && c.names ? c.names[side] : null;
+  try { await document.fonts.load('800 100px "Brand"'); await document.fonts.load('700 60px "Inter Tight"'); } catch (e) {}
+  cv.width = W; cv.height = H;
+  const [ground, ...powder] = side === 0 ? ["#F5B942", "#E0457B", "#FFF1CF", "#E8730C"] : side === 1 ? ["#FF7AB6", "#F5B942", "#FFE3F0", "#B3125E"] : ["#2DD4BF", "#FFF6DC", "#0B6F66", "#F5B942"];
+  x.fillStyle = ground; x.fillRect(0, 0, W, H);
+  let seed = 7; for (const ch of guestId()) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => { seed = Math.imul(seed ^ seed >>> 15, 1 | seed); seed ^= seed + Math.imul(seed ^ seed >>> 7, 61 | seed); return ((seed ^ seed >>> 14) >>> 0) / 4294967296; };
+  const n = Math.min(900, c.taps || c.songs), big = c.taps ? 1 : 2.4;
+  for (let k = 0; k < n; k++) {                       // spread over the upper part, thickest in the middle
+    x.globalAlpha = .55 + rnd() * .4; x.fillStyle = powder[k % powder.length];
+    x.beginPath(); x.arc(W * (rnd() + rnd() + rnd()) / 3 * 1.3 - W * .15, 180 + 760 * (rnd() + rnd()) / 2, (7 + rnd() * rnd() * 58) * big, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1; x.fillStyle = "#14090F"; x.textBaseline = "alphabetic";
+  const text = (str, y, size, font = "700", fam = '"Inter Tight", sans-serif', least = 40) => {   // shrinks to fit, then wraps to a second line
+    const set = z => { x.font = `${font} ${z}px ${fam}`; };
+    set(size); while (size > least && x.measureText(str).width > W - 2 * M) set(size -= 4);
+    const lines = [""];
+    for (const w of str.split(" ")) { const j = lines[lines.length - 1], next = j ? j + " " + w : w; if (j && x.measureText(next).width > W - 2 * M && lines.length < 2) lines.push(w); else lines[lines.length - 1] = next; }
+    lines.forEach((ln, i) => x.fillText(ln, M, y + i * size * 1.12, W - 2 * M));
+    return y + (lines.length - 1) * size * 1.12;
+  };
+  const mine = mineNight.filter(m => c.played.includes(m)), won = c.winner === null ? null : c.winner === side;
+  const head = name || "What a night", line = name ? (c.winner === null ? "Neither side gave in" : won ? "won the night" : "danced till the end") : `${c.songs} song${c.songs === 1 ? "" : "s"}, ${c.minutes} minutes`;
+  let y = text(head, 1130, 190, "800", '"Brand", "Inter Tight", sans-serif', 96);
+  y = text(line, y + 84, 62);
+  const facts = [c.taps && `${c.taps} taps from me`, mine.length && `My song played: ${short(mine[0])}`, c.favourite && `The room loved ${short(c.favourite)}`, c.coins && `${c.coins} trivia coins`].filter(Boolean);
+  y += 60;
+  for (const f of facts) y = text(f, y + 74, 50, "600");
+  x.font = '800 54px "Brand", sans-serif'; x.fillText("algo-rhythm", M, H - 84);
+  x.font = '600 38px "Inter Tight", sans-serif'; x.textAlign = "right"; x.fillText(location.host, W - M, H - 86); x.textAlign = "left";
+  return [head, line, ...facts].join(". ");
+}
+
 // ---- guest: where my requests are. "You're #2 in the queue" while it waits, a cheer when it plays.
-let mine = store("algo-mine") || [];
+let mine = store("algo-mine") || [], mineNight = store("algo-asked-" + CODE) || [];   // mineNight: everything asked for at this party
 function drawMine(s) {
   const box = $("mine");
   if (!box || VIEW !== "guest") return;
@@ -1648,6 +1884,7 @@ function show(s) {
   safe("feedback", () => drawFeedback(s));
   safe("reactions", () => drawReactions(s));
   safe("my requests", () => drawMine(s));
+  safe("sides", () => drawCheer(s));
   const qrOn = !s.screen || s.screen.qr !== false;    // the host shows or hides it (the QR switch on the host page)
   safe("join link", () => ifEl("join", j => {         // presenter: a QR of the guest page (the server draws it), and the
     if (qrOn && !$("joinqr").getAttribute("src")) {  // code, for typing on the start page
@@ -1667,7 +1904,7 @@ function show(s) {
     if (s.status === "ended") { location.href = `/p/${CODE}/report`; return; }
     if (!b.disabled) b.hidden = s.status === "idle";
   }));
-  safe("ended", () => { if (VIEW !== "admin") block("ended", s.status === "ended"); });
+  safe("ended", () => { if (VIEW === "guest" && s.status === "ended") showCard(); else if (VIEW !== "admin") block("ended", s.status === "ended"); });
   safe("board switch", () => ifEl("boardswitch", b => b.setAttribute("aria-checked", String(!!(s.screen && s.screen.board)))));
   safe("leaderboard", () => ifEl("pboard", box => {  // big screen: the trivia leaderboard along one side
     const on = !!(s.screen && s.screen.board);
@@ -1738,7 +1975,7 @@ function showResults(list, typed) {
       if (VIEW === "guest") store("algo-name", by);
       if (await post("/request", by ? {file: s.file, name: by} : {file: s.file})) {
         $("reqmsg").textContent = `Requested ${short(s.name)}. The DJ fits it in 1 to 3 songs from now.`;
-        if (VIEW === "guest") { mine = [...mine.filter(m => m.name !== s.name), {name: s.name, at: Date.now()}].slice(-3); store("algo-mine", mine); if (last) drawMine(last); }
+        if (VIEW === "guest") { mine = [...mine.filter(m => m.name !== s.name), {name: s.name, at: Date.now()}].slice(-3); store("algo-mine", mine); mineNight = [...new Set([...mineNight, s.name])]; store("algo-asked-" + CODE, mineNight); if (last) drawMine(last); }
       }
     };
     li.append(b); ul.append(li);
@@ -1792,6 +2029,18 @@ function nameSetup() {
     $("guestname").focus();
   };
   $("nameform").addEventListener("submit", () => setTimeout(showName, 0));
+  let pick = mySide();
+  const sideBs = [...$("sidepick").querySelectorAll("button")], paint = () => sideBs.forEach(b => b.setAttribute("aria-pressed", String(pick === Number(b.dataset.side))));
+  sideBs.forEach(b => b.onclick = () => { const k = Number(b.dataset.side); pick = pick === k && mySide() === null ? null : k; paint(); });
+  paint();
+  $("nameform").addEventListener("submit", async () => {
+    if ($("sidepick").hidden || !$("guestname").value.trim()) return;
+    if (pick === null) { if (mySide() === null) store("algo-side-" + CODE, -1); return; }   // "neither": not asked again
+    const was = store("algo-side-" + CODE);
+    store("algo-side-" + CODE, pick);
+    if (!await post("/side", {guest: guestId(), name: $("guestname").value.trim().slice(0, 24), side: pick})) store("algo-side-" + CODE, was);
+    if (last) drawCheer(last);
+  });
   if ((store("algo-name") || "").trim()) {
     $("nameform").addEventListener("submit", ev => {
       const n = $("guestname").value.trim().slice(0, 24);
@@ -2133,7 +2382,7 @@ function landingSetup() {
   $("startparty").onclick = async () => {
     $("startparty").disabled = true;
     try {
-      const r = await fetch("/api/parties", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({level: "medium"})});
+      const r = await fetch("/api/parties", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({level: "medium", sides: document.querySelector('[name="night"]:checked').value === "wedding" ? SIDES : null})});
       const d = await r.json();
       if (r.status === 401 && d.login) { showAuth(null, "login"); $("authmsg").textContent = d.error; $("startparty").disabled = false; return; }
       if (!r.ok) throw new Error(d.error || r.status);
@@ -2178,6 +2427,11 @@ vis = visPrefs();
       await post("/trivia", {on});
       b.disabled = false;
     };
+    $("sidesform").addEventListener("submit", async ev => {
+      ev.preventDefault();
+      document.activeElement.blur();
+      await post("/sides", {names: [$("sidea").value.trim() || SIDES[0], $("sideb").value.trim() || SIDES[1]]});
+    });
     $("boardswitch").onclick = async () => {
       const b = $("boardswitch"), on = b.getAttribute("aria-checked") !== "true";
       b.disabled = true;
@@ -2248,7 +2502,7 @@ vis = visPrefs();
   if (VIEW === "presenter") presenterChrome();
   if (VIEW !== "guest") addEventListener("storage", e => { if (e.key === "algo-visuals") { vis = visPrefs(); if (last) drawVisual(last); } });   // another tab changed the visuals
   for (const b of document.querySelectorAll(".fbb")) b.onclick = () => vote(b);
-  if (VIEW === "guest") { talkSetup(); reactSetup(); $("byname").value = store("algo-name") || ""; nameSetup(); myCoins(); }
+  if (VIEW === "guest") { talkSetup(); reactSetup(); waySetup(); $("byname").value = store("algo-name") || ""; nameSetup(); myCoins(); }
   if ($("q")) {
     $("q").addEventListener("input", search);
     try { songs = await (await fetch(apiPath("/songs"))).json(); } catch (e) { songs = []; }

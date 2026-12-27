@@ -4,6 +4,7 @@ a laptop; the web server only reads what these write.
     python -m algo_rhythm.pipeline songs      every original not yet in the library: browser audio, Demucs vocals,
                                               analysis, features -> songs, song_analysis, song_features + the bucket
     python -m algo_rhythm.pipeline details    Gemini song details (song_ai, display names) and search vectors
+    python -m algo_rhythm.pipeline tempo      analyse again the songs whose beats were wrong (tempo_fixes.json, "kick")
     python -m algo_rhythm.pipeline vibes-preview  Gemini's vibe scores against today's labels, logged; saves nothing
     python -m algo_rhythm.pipeline art [--limit N]   one image per song (costs about $0.04 each; see algo_rhythm.art)
     python -m algo_rhythm.pipeline trivia      questions for songs without them: our data and Gemini's facts
@@ -158,6 +159,49 @@ def run_details():
     return 0 if done == total and len(vibes) == asked else 1
 
 
+def run_tempo():
+    """Give the songs marked "kick" in tempo_fixes.json their right beats: a new analysis of the audio already in the
+    library. Names, details, trivia, votes and the audio stay as they are; a song already done is skipped."""
+    from sqlalchemy import select
+    from algo_rhythm import db, dj, media, repository, storage, tagger
+    kick = {n for n, fix in tagger.tempo_fixes().items() if fix == "kick"}
+    with repository.session() as s:
+        todo = [(song.id, song.file) for song, a in s.execute(select(db.Song, db.SongAnalysis).join(db.SongAnalysis)
+                .where(db.Song.status == "active")) if Path(song.file).stem in kick and a.tag["tempo"].get("fix") != "kick"]
+    failed = 0
+    for sid, file in todo:
+        lib = Path(tempfile.mkdtemp())
+        try:
+            key = tagger.tag_key(file)
+            for rel in (file, media.stem_rel(key)):
+                storage.local_path(rel, lib)
+            if not media.stem_path(lib, key).exists():
+                raise RuntimeError("its vocals track is missing")  # without it the new analysis would be a worse one
+            (lib / "tags").mkdir()
+            status, _, note = tagger.tag_one(lib, file, True, False)
+            if status != "tagged":
+                raise RuntimeError(note)
+            tag = json.loads((lib / "tags" / f"{key}.json").read_text())
+            features = {}
+            song, reason = dj.song_from(lib, dict(tag), None, set(), features)  # measures what follows from the beats
+            if song is None:
+                raise RuntimeError(reason)
+            with repository.session() as s:
+                old = s.get(db.SongAnalysis, sid)
+                log.info("%s: %s to %s BPM, vocals %s", file, old.tag["tempo"]["bpm"], tag["tempo"]["bpm"], tag["vibe"]["vocal_source"])
+                old.tag, old.schema_version = tag, str(tag["schema_version"])
+                for kind, data in features.items():
+                    s.merge(db.SongFeature(song_id=sid, kind=kind, data=data))
+                s.commit()
+        except Exception as e:  # one song must not stop the rest; it keeps its old beats and its echo-outs
+            failed += 1
+            log.exception("FAILED %s: %s", file, e)
+        finally:
+            shutil.rmtree(lib, ignore_errors=True)
+    log.info("tempo: %d of %d songs given their right beats", len(todo) - failed, len(todo))
+    return 1 if failed else 0
+
+
 def run_vibes_preview():
     """Ask for every song's vibe scores and log old against new, one JSON line a song. Saves nothing."""
     from algo_rhythm import dj, enrich, live_plan, repository
@@ -207,7 +251,7 @@ def run_art(limit=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=("songs", "details", "art", "trivia", "vibes-preview"))
+    ap.add_argument("step", choices=("songs", "details", "art", "trivia", "vibes-preview", "tempo"))
     ap.add_argument("--limit", type=int, help="at most this many songs (per task, for songs)")
     ap.add_argument("--refresh", action="store_true", help="trivia: write and check Gemini's facts again for every song")
     args = ap.parse_args(argv)
@@ -217,6 +261,8 @@ def main(argv=None):
         return run_songs(args.limit)
     if args.step == "details":
         return run_details()
+    if args.step == "tempo":
+        return run_tempo()
     if args.step == "vibes-preview":
         return run_vibes_preview()
     if args.step == "trivia":  # questions for every song without them (algo_rhythm.trivia)

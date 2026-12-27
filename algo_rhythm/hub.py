@@ -33,6 +33,7 @@ class _Party:
     def __init__(self, loop):
         self.screens = set()           # (websocket, host)
         self.guests = {}               # websocket -> guest id, for the guests' screens (the host's guest count)
+        self.taps = {}                 # guest id -> taps since the last view (guests tapping along)
         self.presence = None           # (guests, host pages, monotonic time) last written to party_presence
         self.wake = asyncio.Event()
         self.task = None
@@ -107,6 +108,12 @@ async def _pump(code, p):
         if not screens:
             break
         await _presence(code, p)
+        if p.taps:
+            taps, p.taps = p.taps, {}
+            try:
+                await run_in_threadpool(party.add_taps, code, taps)
+            except Exception:
+                log.exception("could not count the taps of party %s", code)
         try:
             built = await run_in_threadpool(party.views, code, tuple({h for _, h in screens}))
             views = {h: json.dumps({"type": "state", "state": v}, ensure_ascii=False) for h, v in built.items()}
@@ -132,7 +139,8 @@ async def _pump(code, p):
 
 
 async def serve(ws: WebSocket, code, host, guest=None):
-    """One screen. The host's player also reports its playhead here: {"type": "sync", "playhead": s, "status": ...}."""
+    """One screen. The host's player also reports its playhead here: {"type": "sync", "playhead": s, "status": ...};
+    a guest's phone its taps: {"type": "tap", "n": taps since the last one}."""
     loop = _loop["loop"] = asyncio.get_running_loop()
     await ws.accept()
     p = _parties.get(code)
@@ -162,6 +170,8 @@ async def serve(ws: WebSocket, code, host, guest=None):
                     await run_in_threadpool(party.sync, code, m.get("playhead"), m.get("status"))
                 except (ValueError, party.NotFound, party.Conflict) as e:
                     await ws.send_text(json.dumps({"type": "error", "error": str(e)}))
+            elif m.get("type") == "tap" and guest and type(m.get("n")) is int and m["n"] > 0:
+                p.taps[guest] = min(party.TAPS_PER_S, p.taps.get(guest, 0) + m["n"])  # saved with the next view
             elif m.get("type") == "ping":
                 await ws.send_text('{"type":"pong"}')
     except WebSocketDisconnect:

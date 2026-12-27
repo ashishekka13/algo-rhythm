@@ -120,6 +120,22 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   o = await load(() => ({...base, level: "high", mood: "party", vibe: "party"}));
   check("vibe: 'party' lit, holding line names it with its energy", o.levels.join() === "chill,sad,romantic,groove,party*,peak"
     && /Holding party \(high energy\)/.test(o.holding), [o.levels, o.holding]);
+  o = await load(() => ({...base, status: "idle", now: null, next: [], level: "medium", mood: "auto", vibe: null}));
+  check("idle, no vibe: says so", /No vibe picked yet/.test(o.holding), o.holding);
+  {
+    let answer; const idle = {...base, status: "idle", now: null, next: [], level: "medium", mood: "auto", vibe: null};
+    const {dom, D} = open("/", async url => url === "/songs" ? {ok: true, json: async () => []}
+      : url === "/vibe" ? new Promise(r => { answer = r; }) : {ok: true, json: async () => idle});
+    await wait(300);
+    const b = D.querySelector('.lvl[data-v="peak"]');
+    check("Start over is hidden while idle", D.getElementById("restart").classList.contains("reserve"));
+    b.click(); await wait(20);
+    check("vibe tap: busy until the server answers", b.getAttribute("aria-busy") === "true" && /Switching to peak/.test(D.getElementById("holding").textContent), D.getElementById("holding").textContent);
+    answer({ok: false, json: async () => { throw new SyntaxError("not JSON"); }}); await wait(20);
+    check("vibe tap: a server crash is not called a lost connection, and the button is free again", b.getAttribute("aria-busy") === "false"
+      && /hit a problem/.test(D.getElementById("err").textContent), D.getElementById("err").textContent);
+    dom.window.close();
+  }
   o = await load(() => ({...base, level: "max", mood: "romantic", vibe: null}));
   check("vibe: an odd pair from Ask the DJ lights nothing and is spelled out", !o.levels.some(x => x.endsWith("*"))
     && /Holding max energy, romantic mood/.test(o.holding), o.holding);

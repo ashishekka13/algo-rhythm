@@ -22,8 +22,6 @@
   be reached; the big screen cut off letters such as g and p.
 - Easier to read and tap: brighter small text, a larger "Scan to request a song", 44 px header buttons on touch screens.
 
-Nothing yet.
-
 ---
 
 ## v1.2 (2026-10-16)

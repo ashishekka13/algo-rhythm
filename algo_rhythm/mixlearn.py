@@ -19,7 +19,7 @@ log = logging.getLogger("algo_rhythm.mixlearn")
 SONG_REASONS = ("songs", "mood")
 MIX_REASONS = ("beats", "cut", "long", "sudden")
 REASONS = SONG_REASONS + MIX_REASONS
-LENGTHS = (32, 16)                    # beats; the first is the usual one and wins ties
+LENGTHS = (32, 16)                    # beats; the first is the usual one
 WEAK_GAP, WEAK_STEPS = 0.065, 4       # of the first 34 rated mixes, blends past either were rough 8 times in 10
 SMOOTH_BONUS, PAIR_MAX = 0.2, 1.0     # score a pair gains per smooth mix; the most votes on one pair can move it
 SAME_PART_S = 4                       # a part starting this close to one that went rough is the same part
@@ -56,7 +56,6 @@ def pair_class(a, b, kind):
 class Votes:
     def __init__(self):
         self.kinds = defaultdict(lambda: [1.0, 1.0])     # class -> smooth, rough
-        self.lengths = defaultdict(lambda: [1.0, 1.0])   # (class, beats) -> smooth, rough blamed on the mix
         self.pairs = Counter()                           # (file, file) -> cost for the planner
         self.last = {}                                   # (file, file) -> its latest rated blend: (smooth, beats, reasons)
         self.rough_parts = defaultdict(list)             # (file, file) -> where the next song started when it went rough
@@ -69,7 +68,6 @@ class Votes:
         self.kinds[c][0 if smooth else 1] += 1
         self.pairs[pair] += -SMOOTH_BONUS if smooth else songs
         if c != "echo":
-            self.lengths[c, beats][0 if smooth else 1] += 1 if smooth else 1 - songs
             if smooth or songs < 1:
                 self.last[pair] = (smooth, beats, frozenset(reasons))
         if not smooth and songs < 1:
@@ -86,7 +84,7 @@ class Votes:
         return max(rates.values()) - rates[pair_class(a, b, kind)] + pair
 
     def beats(self, a, b):
-        """How long to blend a into b: what this pair's own last vote says, else what works for this kind of pair."""
+        """How long to blend a into b: the usual length, unless this pair's own last vote says otherwise."""
         smooth, beats, reasons = self.last.get((a["file"], b["file"]), (None, None, ()))
         if smooth:
             return beats
@@ -96,8 +94,7 @@ class Votes:
             return LENGTHS[0]
         if smooth is False:
             return next(n for n in LENGTHS if n != beats)
-        c = pair_class(a, b, "blend")
-        return max(LENGTHS, key=lambda n: self._rate(self.lengths[c, n]))
+        return LENGTHS[0]
 
     def avoid(self, a, b):
         """Start times of the parts of b that went rough after a."""

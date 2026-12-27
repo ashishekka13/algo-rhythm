@@ -79,7 +79,7 @@ def canonical(src_path, out_path):
     media.encode(audio, media.SR, out_path)
 
 
-def one_song(rel_src, blob, model, device, work):
+def one_song(rel_src, blob, model, device, work, names):
     """Everything for one original, in its own temp library folder; returns the library file name."""
     from algo_rhythm import dj, importer, media, repository, stems, tagger
     lib = Path(tempfile.mkdtemp(dir=work))
@@ -103,7 +103,7 @@ def one_song(rel_src, blob, model, device, work):
             raise RuntimeError(f"tagging failed: {note}")
         dj.load_library(lib)  # measures rhythm feel, beat-grid slip and sung segments into LIBRARY/_mixes
         with repository.session() as s:
-            stats = importer.import_library(s, lib, upload=True)
+            stats = importer.import_library(s, lib, upload=True, originals=names)
         if not stats["songs"]:
             raise RuntimeError("not imported (a duplicate of a song already in the library?)")
         return rel
@@ -119,7 +119,9 @@ def run_songs(limit=None):
     task, tasks = int(os.environ.get("CLOUD_RUN_TASK_INDEX", 0)), int(os.environ.get("CLOUD_RUN_TASK_COUNT", 1))
     have = done_files()
     # share out the whole list, then skip what is done: shares made after skipping would shift as other tasks finish
-    share = originals(source)[task::tasks]
+    every = originals(source)
+    names = {str(Path(r).with_suffix(".mp3")) for r, _ in every}
+    share = every[task::tasks]
     mine = [(r, b) for r, b in share if str(Path(r).with_suffix(".mp3")) not in have][:limit]
     log.info("task %d of %d: %d songs are mine, %d of them still to do", task + 1, tasks, len(share), len(mine))
     if not mine:
@@ -131,7 +133,7 @@ def run_songs(limit=None):
     for k, (rel, blob) in enumerate(mine, 1):
         t0 = time.time()
         try:
-            name = one_song(rel, blob, model, device, work)
+            name = one_song(rel, blob, model, device, work, names)
             log.info("[%d/%d] %.0f s  %s", k, len(mine), time.time() - t0, name)
         except Exception as e:  # one bad file must not stop the rest; a rerun retries it
             failed += 1

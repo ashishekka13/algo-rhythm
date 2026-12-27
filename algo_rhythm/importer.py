@@ -18,7 +18,8 @@ def loadable(library, t):
             and "too_few_phrases" not in t.get("quality", {}).get("flags", []))
 
 
-def import_library(s, library, upload=False):
+def import_library(s, library, upload=False, originals=None):
+    """originals: every library path that still has an original; a song whose own path is not among them was moved."""
     caches = {k: json.loads(p.read_text()) if (p := library / "_mixes" / f"{k}.json").exists() else {}
               for k in repository.FEATURE_KINDS}
     stems = sorted((library / "stems").iterdir()) if (library / "stems").is_dir() else []
@@ -31,16 +32,21 @@ def import_library(s, library, upload=False):
     stats = {"songs": 0, "archived": 0, "duplicates": 0, "ai": 0, "features": 0, "embeddings": 0, "uploaded": 0}
     for f, t in tags:
         song = s.scalar(select(db.Song).where(db.Song.file == t["file"]))
-        owner = s.scalar(select(db.Song.file).where(db.Song.sha256 == t["sha256"]))
-        if owner and owner != t["file"]:
-            print(f"skip  {t['file']}: same audio as {owner}")
+        owner = s.scalar(select(db.Song).where(db.Song.sha256 == t["sha256"]))
+        moved = bool(owner and not song and originals is not None and owner.file not in originals)
+        if moved:  # same row: its details, trivia and plays stay with it
+            print(f"move  {owner.file} -> {t['file']}")
+            song, owner.file = owner, t["file"]
+        elif owner and owner.file != t["file"]:
+            print(f"skip  {t['file']}: same audio as {owner.file}")
             stats["duplicates"] += 1
             continue
         song = song or db.Song(file=t["file"])
         song.sha256, song.duration_s = t["sha256"], t["duration_s"]
         e = library / "enrich" / f.name
         a = json.loads(e.read_text()) if e.exists() else None
-        song.name = dj.display_name(t, a)
+        if not moved:
+            song.name = dj.display_name(t, a)
         song.status = "active" if (library / t["file"]).exists() else "archived"  # run it on the full local library
         s.add(song)
         s.flush()

@@ -40,8 +40,10 @@
   anything in their own words (Gemini sorts the words into the same reasons). Every part is optional.
 - A mix called rough is made differently next time: another length (32 or 16 beats) and another part of the song. If the
   songs did not suit each other, that pair comes up less. A rough vote without a reason counts half to each.
-- Kinds of joins that keep going rough (echo-outs, blends across a big tempo or key gap) are picked less, and blends
-  across a big gap last 16 beats when 32 keeps failing. Votes from earlier parties count from the first day.
+- Kinds of joins that keep going rough (echo-outs, blends across a big tempo or key gap) are picked less. Votes from
+  earlier parties count from the first day. A blend lasts 32 beats unless that same pair of songs was rated otherwise:
+  rough votes on other pairs do not shorten it.
+- The report shows how often the room tapped to the beat, at every party.
 
 ### Changed: guest page and big screen
 - Guests: the rating comes before the request box, with songs to tap for those who do not want to type.

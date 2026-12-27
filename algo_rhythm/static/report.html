@@ -54,8 +54,8 @@
   .note { color:var(--ink-2); background:rgba(242,184,75,.08); border:1px solid rgba(242,184,75,.3); border-radius:12px; padding:10px 14px; font-size:14px; margin:12px 0 0; }
 
   /* 2. tiles */
-  .tiles { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-top:-8px; }
-  @media (max-width:760px) { .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .tiles { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:12px; margin-top:-8px; }
+  @media (max-width:760px) { .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } .tile:last-child { grid-column:1 / -1; } }
   .tile { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; }
   .tile b { display:block; font:600 clamp(26px, 3.4vw, 36px)/1.1 var(--mono); letter-spacing:-.02em; }
   .tile span { color:var(--ink-2); font-size:14px; }
@@ -229,7 +229,8 @@ function render(d) {
     <div class="tile"><b>${mmss(p.minutes * 60)}</b><span>of party</span></div>
     <div class="tile"><b>${t.songs}</b><span>songs, ${t.blends} blended</span></div>
     <div class="tile"><b>${t.guests}</b><span>guests joined in</span></div>
-    <div class="tile"><b>${t.reactions + t.votes}</b><span>reactions and votes</span></div></div>`);
+    <div class="tile"><b>${t.reactions + t.votes}</b><span>reactions and votes</span></div>
+    <div class="tile"><b>${((d.sides || {}).taps || []).reduce((a, b) => a + b, 0)}</b><span>taps to the beat</span></div></div>`);
 
   // 3. how it went (only with the write-up)
   if (n && n.story) {

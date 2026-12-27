@@ -36,18 +36,15 @@ def main():
     v.add(a, b, blend, 40.0, False, ["long"])
     assert v.beats(a, b) == 16
 
-    # in general: blends across a big gap keep going rough at 32 beats, so an untried far pair gets 16; if 16 is no
-    # better it goes back; echo-outs that are always rough cost the most
+    # in general: rough votes on other pairs make their kind cost more, but never change an unrated pair's length;
+    # echo-outs that are always rough cost the most
     v = mixlearn.Votes()
     for k in range(8):
         v.add(song(f"x{k}"), song(f"y{k}", 109), blend, 1.0, False)
         v.add(song(f"p{k}"), song(f"q{k}"), blend, 1.0, True)
         v.add(song(f"r{k}"), song(f"s{k}"), echo, 1.0, False)
-    assert v.beats(a, far) == 16 and v.beats(a, b) == 32
+    assert v.beats(a, far) == v.beats(a, b) == 32
     assert v.cost(a, b, "blend") == 0 < v.cost(a, far, "blend") and v.cost(a, far, "echo") > 0.5
-    for k in range(8):
-        v.add(song(f"x{k}"), song(f"y{k}", 109), {**blend, "overlap_beats": 16}, 1.0, False, ["beats"])
-    assert v.beats(a, far) == 32
 
     # from the database: the majority decides each mix once, a tie teaches nothing, an unknown song is left out
     with repository.session() as s:

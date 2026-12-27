@@ -30,7 +30,8 @@ import time
 import uuid
 
 import numpy as np
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
+from sqlalchemy.dialects import postgresql, sqlite
 
 from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, recipe, repository, storage, timing, transition, trivia
 
@@ -46,6 +47,8 @@ RENDER_SLOTS = threading.BoundedSemaphore(int(os.environ.get("RENDER_SLOTS", "2"
 SWAP_MARGIN_S = 4      # a moved-up request must be ready this long before the join it replaces starts
 REACTION_SHOW_S = 6
 VOTES_PER_MIN, REACTS_PER_MIN, REACTS_ALL_PER_MIN = 10, 20, 240
+SIDE_MAX = 20          # characters in a side's name
+TAPS_PER_SAVE = 24     # counted per guest in one save (every 2 s): nobody taps to a beat faster
 NOTE_MAX = 200         # characters of a voter's own words about a rough mix
 REACTIONS = ("🔥", "❤️", "🙌", "💃", "🎉")
 WORLDS = ("auto", "koi", "lanterns", "flowers", "holi")
@@ -76,10 +79,10 @@ def new_state(level):
                    "last_at": None}}
 
 
-def create(level="medium", owner_id=None, location=None):
+def create(level="medium", owner_id=None, location=None, sides=None):
     """A new party: (code, host key). Only the hash of the key is stored; the host's page keeps the key.
     owner_id: the host account that started it (algo_rhythm.accounts). location: {"city", "country"} (places), what
-    the MC may greet the room by; the host can change it."""
+    the MC may greet the room by; the host can change it. sides: the two sides' names, or None (set_sides)."""
     if level not in live_plan.LEVELS:
         raise ValueError("unknown level")
     key = secrets.token_urlsafe(24)
@@ -88,7 +91,7 @@ def create(level="medium", owner_id=None, location=None):
             code = "".join(secrets.choice(CODE_CHARS) for _ in range(CODE_LEN))
             if not s.scalar(select(db.Party.id).where(db.Party.code == code)):
                 break
-        state = new_state(level)
+        state = {**new_state(level), "sides": side_names(sides)}
         if location:
             state["location"] = {**location, "source": "ip"}
         s.add(db.Party(level=level, code=code, host_key=hash_key(key), state=state, version=0,
@@ -140,15 +143,26 @@ def _entry_out(e, songs):
     return _plain(out)
 
 
+def _window_in(e, song):
+    """The entry's window with its beat numbers looked up again from its times when they no longer fit: the song may have
+    been analysed again since the party was saved, and its beats moved."""
+    w, b = e.get("window"), song["beats"]
+    if not w or (w["end_beat"] <= len(b) and abs(b[w["start_beat"]] - w["start_s"]) < 0.01):
+        return e
+    sb = min(int(np.abs(b - w["start_s"]).argmin()), len(b) - 2)
+    ends = np.append(b, 2 * b[-1] - b[-2])  # a window may end one beat after the last
+    return {**e, "window": {**w, "start_beat": sb, "end_beat": max(sb + 1, int(np.abs(ends - w["end_s"]).argmin()))}}
+
+
 def _entry_in(e, lib):
     if e is None:
         return None
     i = lib.by_file.get(e["song"])
     if i is None:  # the song left the library since: drop it
         return None
-    out = {**e, "song": i}
+    out = {**_window_in(e, lib.songs[i]), "song": i}
     if "alts" in e:
-        out["alts"] = [{**a, "song": lib.by_file[a["song"]]} for a in e["alts"] if a["song"] in lib.by_file]
+        out["alts"] = [{**_window_in(a, lib.songs[lib.by_file[a["song"]]]), "song": lib.by_file[a["song"]]} for a in e["alts"] if a["song"] in lib.by_file]
     return out
 
 
@@ -703,12 +717,16 @@ def end(code):
 
 # ---------------------------------------------------------------- guests
 
+def _shown_name(name, limit=24):
+    return "".join(ch for ch in " ".join(name.split())[:limit] if ch.isprintable()) if isinstance(name, str) else ""
+
+
 def request(code, file, by=None, text=None):
     """A request from the song list (by: the name the guest typed, shown as "requested by")."""
     def go(sess, st):
         sess.request(file)
         name = sess.songs[sess.by_file[file]]["name"]
-        who = "".join(ch for ch in " ".join(by.split())[:24] if ch.isprintable()) if isinstance(by, str) else ""
+        who = _shown_name(by)
         if who:
             req = st["requesters"]
             req.pop(name, None)
@@ -794,6 +812,88 @@ def react(code, guest, emoji):
             raise RateLimited("lots of reactions right now; try again in a moment")
         s.add(db.Reaction(party_id=party_id, guest=guest, emoji=emoji))
         s.commit()
+
+
+# ---- tapping along, and a wedding's two sides (Ladkewale and Ladkiwale): a guest may pick one, and their taps count for it
+
+def side_names(names):
+    """A wedding's two sides, cleaned, or None for any other party."""
+    if names is None:
+        return None
+    if not isinstance(names, list) or len(names) != 2:
+        raise ValueError("sides are two names, or null for none")
+    a, b = (_shown_name(n, SIDE_MAX) for n in names)
+    if not a or not b or a.lower() == b.lower():
+        raise ValueError("give the two sides two different names")
+    return [a, b]
+
+
+def set_sides(code, names):
+    """The host renames a wedding's sides. A party started without them does not get them later."""
+    names = side_names(names)
+
+    def go(sess, st):
+        if not st.get("sides") or not names:
+            raise Conflict("only a wedding has two sides")
+        st["sides"] = names
+    act(code, go)
+
+
+def _add_guests(s, party_id, guests):
+    """A row for each of these guests, if they have none yet. Two at once are fine: the second insert does nothing."""
+    insert = (postgresql if s.bind.dialect.name == "postgresql" else sqlite).insert
+    s.execute(insert(db.PartyGuest).values([{"party_id": party_id, "guest": g, "taps": 0} for g in sorted(guests)])
+              .on_conflict_do_nothing(index_elements=["party_id", "guest"]))
+
+
+def join_side(code, guest, name, side):
+    """A guest picks a side (again: moves there, and their taps with them)."""
+    if not isinstance(guest, str) or not live_guest_id(guest):
+        raise ValueError("bad guest id")
+    if type(side) is not int or side not in (0, 1):
+        raise ValueError("side is 0 or 1")
+    party_id, st = read(code)
+    if not st.get("sides"):
+        raise Conflict("this party has no sides")
+    if st["status"] == "ended":
+        raise Conflict("the party is over")  # the winner stands
+    with repository.session() as s:
+        _add_guests(s, party_id, [guest])
+        s.execute(update(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest)
+                  .values(side=side, name=_shown_name(name) or None))
+        s.commit()
+
+
+def add_taps(code, taps):
+    """{guest: taps since the last save}, from the live connections (algo_rhythm.hub). Only while music plays. Without
+    the party's lock: a full room tapping must not hold up its views."""
+    party_id, st = read(code)
+    if st["status"] != "playing" or not taps:
+        return
+    by_count = collections.defaultdict(list)  # guests with the same count share one UPDATE
+    for guest, n in taps.items():
+        by_count[min(int(n), TAPS_PER_SAVE)].append(guest)
+    with repository.session() as s:
+        _add_guests(s, party_id, taps)
+        for n, guests in by_count.items():
+            s.execute(update(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest.in_(guests))
+                      .values(taps=db.PartyGuest.taps + n))
+        s.commit()
+
+
+def cheer_view(party_id, st):
+    """The room's taps: {names, members, taps, share}. share: the first side's part of the energy, by taps per person, so
+    a small side can win. A party without sides: names None and one total."""
+    with repository.session() as s:
+        rows = {side: (int(n), int(t or 0)) for side, n, t in s.execute(
+            select(db.PartyGuest.side, func.count(), func.sum(db.PartyGuest.taps))
+            .where(db.PartyGuest.party_id == party_id).group_by(db.PartyGuest.side))}
+    names = st.get("sides")
+    if not names:
+        return {"names": None, "members": None, "taps": [sum(t for _, t in rows.values())], "share": None}
+    (na, ta), (nb, tb) = rows.get(0, (0, 0)), rows.get(1, (0, 0))
+    a, b = ta / max(1, na), tb / max(1, nb)
+    return {"names": names, "members": [na, nb], "taps": [ta, tb], "share": round(a / (a + b), 3) if a + b else 0.5}
 
 
 def talk(code, text, guest=False, name=None):
@@ -1055,6 +1155,7 @@ def views(code, kinds=(False, True)):
     v["screen"] = {"qr": sc.get("qr", True), "board": sc.get("board", False)}  # older parties: the QR on, the board off
     if v["screen"]["board"]:
         v["leaderboard"] = trivia.board(party_id, 8)
+    v["cheer"] = cheer_view(party_id, st)
     v["host_offline_s"] = host_offline_s(st)
     v["guests_online"], hosts = presence(code)
     v["host_offline"] = st["status"] != "ended" and (v["host_offline_s"] > 0 or not hosts)  # no report, or no host page

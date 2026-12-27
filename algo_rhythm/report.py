@@ -2,6 +2,7 @@
 
     report.party_id_for(code)          the party's id (LookupError: no such party)
     report.build(party_id, narrate)    the whole report (a dict); never raises for a thin party
+    report.card(party_id, guest)       one guest's card of an ended night, to keep or share
     report.narrate_report(data)        Gemini's write-up over the figures; None when it is unavailable (never raises)
 
 Code computes every number; Gemini only writes prose over figures handed to it, and is told never to invent a number,
@@ -12,11 +13,13 @@ The disagreements here (joins the planner rated >= CONFIDENT that the room voted
 per-party view of sql/analytics.sql query 3's idea. If CONFIDENT or MIN_VOTES change, change that query too.
 """
 import datetime
+import functools
 import logging
 import math
+import threading
 from collections import Counter, defaultdict
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from algo_rhythm import db, genai, live_plan, repository
 
@@ -93,9 +96,10 @@ def build(party_id, narrate=False):
                              .order_by(db.SongRequest.id)).all()
         answers = s.scalars(select(db.TriviaAnswer).where(db.TriviaAnswer.party_id == party_id)
                             .order_by(db.TriviaAnswer.id)).all()
+        crowd = s.scalars(select(db.PartyGuest).where(db.PartyGuest.party_id == party_id)).all()
         guests = set(s.scalars(select(db.Feedback.guest).where(db.Feedback.party_id == party_id)))
         guests |= set(s.scalars(select(db.GuestAction.guest).where(db.GuestAction.party_id == party_id)))
-    guests |= {g for _, _, g in reactions} | {a.guest for a in answers}
+    guests |= {g for _, _, g in reactions} | {a.guest for a in answers} | {g.guest for g in crowd}
 
     # Plays seen once each (a play recorded twice for one position keeps the first), timed in music seconds from the
     # night's start: each song starts where the last one did, plus its part, less the join's overlap.
@@ -227,6 +231,11 @@ def build(party_id, narrate=False):
         "unplayed_requests": [r["text"] for r in req if not r["played"]],
     }
 
+    from algo_rhythm import party
+    sides = party.cheer_view(party_id, st)
+    share = sides["share"]
+    sides["winner"] = None if share in (None, 0.5) else int(share < 0.5)
+
     out = {
         "party": {"code": row.code, "id": row.id, "host": host, "started_at": _iso(started),
                   "ended_at": _iso(last), "minutes": math.ceil(span / 6) / 10,   # up: never short of the music
@@ -234,13 +243,44 @@ def build(party_id, narrate=False):
                   "status": st.get("status")},
         "totals": totals, "songs": songs, "energy": energy, "top_songs": top, "requests": req,
         "disagreements": disagreements, "calibration": calibration, "trivia": trivia,
-        "reaction_timeline": timeline, "profile": profile,
+        "reaction_timeline": timeline, "profile": profile, "sides": sides,
     }
     if narrate and songs:
         n = narrate_report(out)
         if n:
             out["narrative"] = n
     return out
+
+
+_night_lock = threading.Lock()
+
+
+@functools.lru_cache(maxsize=32)
+def _night_of(party_id):
+    return build(party_id)
+
+
+def _night(party_id):
+    """An ended party's figures, worked out once: every guest's phone asks for its card in the same second."""
+    with _night_lock:
+        return _night_of(party_id)
+
+
+def card(party_id, guest):
+    """What a guest takes home: their taps, side, coins and requests that played, with the room's favourite song. No
+    other guest's name is in it."""
+    d = _night(party_id)
+    with repository.session() as s:
+        me = s.scalar(select(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest))
+        coins = s.scalar(select(func.sum(db.TriviaAnswer.coins)).where(
+            db.TriviaAnswer.party_id == party_id, db.TriviaAnswer.guest == guest)) or 0
+    names = d["sides"]["names"]
+    top = max(d["songs"], key=lambda x: (x["song_up"] - x["song_down"], x["reactions"]), default=None)
+    return {"side": me.side if me and names else None, "taps": me.taps if me else 0, "coins": int(coins),
+            "names": names, "winner": d["sides"]["winner"],
+            "favourite": top["name"] if top and (top["song_up"] > top["song_down"] or top["reactions"]) else None,
+            "songs": d["totals"]["songs"], "guests": d["totals"]["guests"], "minutes": round(d["party"]["minutes"]),
+            "played": [x["name"] for x in d["songs"]], "started_at": d["party"]["started_at"]}
 
 
 SCHEMA = {"type": "OBJECT", "required": ["headline", "story", "highlights", "next_time"], "properties": {

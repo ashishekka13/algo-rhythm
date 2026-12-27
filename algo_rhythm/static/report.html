@@ -295,6 +295,11 @@ function render(d) {
 
   // 9. what the room liked most
   const top = d.top_songs || [], maxv = Math.max(1, ...top.map(s => s.song_up + s.song_down));
+  if (d.sides && d.sides.names) {
+    const {names, members, taps, winner} = d.sides;
+    html.push(`<section class="card" aria-labelledby="h-sides"><h2 id="h-sides">${winner === null ? "The two sides tied" : `${esc(names[winner])} brought more energy`}</h2>
+      <p>${names.map((n, i) => `${esc(n)}: ${taps[i]} taps from ${members[i]} guest${members[i] === 1 ? "" : "s"}`).join(". ")}. The winner is the side with more taps per person.</p></section>`);
+  }
   html.push(`<section class="card" aria-labelledby="h-top"><h2 id="h-top">What the room liked most</h2>
     ${top.length ? `<div class="bars">${top.map(s => `<div class="bar"><span class="nm">${esc(short(s.name))}</span>
       <span class="track" aria-hidden="true"><i class="u" style="width:${s.song_up / maxv * 100}%"></i><i class="d" style="width:${s.song_down / maxv * 100}%"></i></span>

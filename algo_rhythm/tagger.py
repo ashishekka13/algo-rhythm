@@ -70,12 +70,28 @@ def consensus_bpm(oenv, kick_env):
     return float(bpms[int(np.argmax(votes * prior))])
 
 
-def tempo_tags(y, oenv):
+def tempo_fixes():
+    """Songs whose tempo was checked by ear and by a second beat tracker that agreed (tempo_fixes.json: file name without
+    folder and extension -> "ok": the beats are right; "kick": the beats that follow the kick drum are)."""
+    return json.loads((Path(__file__).parent / "tempo_fixes.json").read_text())
+
+
+def kick_grid(oenv, kick_bpm):
+    """The other reading of a song: steady beats at the kick band's tempo."""
+    _, frames = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, start_bpm=kick_bpm, tightness=400)
+    return librosa.frames_to_time(frames, sr=SR, hop_length=HOP)
+
+
+def tempo_tags(y, oenv, kick=None):
+    """kick: the kick band's tempo, for a song whose fix is "kick" (its beats are used instead)."""
     fine = 128
     low = librosa.onset.onset_strength(y=y, sr=SR, hop_length=fine, n_mels=16, fmax=150)
     seed = consensus_bpm(oenv, low[:: HOP // fine][: len(oenv)])
-    _, beat_frames = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, start_bpm=seed)
-    beats = librosa.frames_to_time(beat_frames, sr=SR, hop_length=HOP)
+    if kick:
+        beats = kick_grid(oenv, kick)
+    else:
+        _, beat_frames = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, start_bpm=seed)
+        beats = librosa.frames_to_time(beat_frames, sr=SR, hop_length=HOP)
     # Fit a line through beat times: far more precise than the tempogram's bin.
     period = np.polyfit(np.arange(len(beats)), beats, 1)[0]
     bpm = 60 / period
@@ -87,7 +103,8 @@ def tempo_tags(y, oenv):
     # Kicks land on the beat: slide the grid across one period at ~6 ms
     # resolution and keep the offset where low-band onsets line up best.
     step = fine / SR
-    offsets = np.arange(-period / 2, period / 2, step)
+    reach = 0.06 if kick else period / 2  # chosen by ear: only the frame or two of lag, never another phase
+    offsets = np.arange(-reach, reach, step)
     scores = [low[np.clip(np.round((beats + d) / step).astype(int), 0, len(low) - 1)].sum()
               for d in offsets]
     shift = offsets[int(np.argmax(scores))]
@@ -392,6 +409,9 @@ def tag(path, rel_path=None, vocals_path=None):
     chroma_frames = librosa.feature.chroma_cqt(y=y_harm, sr=SR, hop_length=HOP)
 
     beats, tempo = tempo_tags(y, oenv)
+    if tempo_fixes().get(Path(rel_path or path).stem) == "kick":
+        beats, tempo = tempo_tags(y, oenv, tempo["kick_band_bpm"])
+        tempo["fix"] = "kick"
     beat_frames = librosa.time_to_frames(beats, sr=SR, hop_length=HOP)
     per_beat = beat_loudness(rms, beat_frames)
     chroma, key = key_tags(chroma_frames)

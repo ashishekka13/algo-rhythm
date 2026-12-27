@@ -242,6 +242,19 @@ class Reaction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
 
+class PartyGuest(Base):
+    """A guest in one party: the name and side they picked, and how often they tapped along. One row a guest: taps are
+    added up here, never stored one by one."""
+    __tablename__ = "party_guests"
+    __table_args__ = (UniqueConstraint("party_id", "guest"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"), index=True)
+    guest: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    side: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0 or 1: which of the party's two sides
+    taps: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class GuestAction(Base):
     """One rate-limited action by a guest (a vote): counted over the last minute, kept for the analytics."""
     __tablename__ = "guest_actions"

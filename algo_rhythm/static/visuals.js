@@ -531,7 +531,7 @@ function garden(canvas, big, touch) {
       if (arrived) onPulse(g.pulse, performance.now());
       reconcile();
     },
-    step: now => step(now)};
+    step: now => step(now), tap() {}};
   let ctx = null;
   try { ctx = canvas && canvas.getContext && canvas.getContext("2d"); } catch (e) { ctx = null; }
   if (!ctx) return g;                                                 // no canvas support: the page works without the visual
@@ -786,6 +786,7 @@ function garden(canvas, big, touch) {
     const r = canvas.getBoundingClientRect();
     (nxt ? nxt.w : cur).tap(e.clientX - r.left, e.clientY - r.top);
   }
+  g.tap = (x, y) => { if (!calm() && cur) (nxt ? nxt.w : cur).tap(x * S.w, y * S.h); };   // the room's taps bloom here (0..1)
   let running = true;                                                 // g.run(false): the host's low-power mode
   const start = () => { if (running && !raf && !document.hidden && !calm()) { prev = 0; raf = requestAnimationFrame(loop); } };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };

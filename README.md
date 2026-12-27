@@ -113,6 +113,7 @@ algo-rhythm/
     tagger.py  stems.py  tag_schema.json      audio analysis, Demucs vocals
     genai.py  enrich.py  search.py  talk.py  mc.py  art.py  review.py  mixlearn.py  analytics.py  filler.py  lyrics.py
     config.py  db.py  repository.py  storage.py  importer.py
+    tempo_fixes.json, vibe_fixes.json: songs corrected by ear
     static/live.html (start page, host, guest, big screen), static/player.js (the browser's mixer), static/visuals.js, static/ab.html
   tools/             validate_tags, ab_harness, feature_study, explain_mix, make_test_track (synthetic library), lyrics
   tests/             test_recipe, test_web, test_advance, test_feedback, test_pipeline, test_data, test_talk, ..., ui/ (Chromium, jsdom)

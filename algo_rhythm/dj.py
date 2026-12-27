@@ -150,6 +150,10 @@ def finalize(songs):
                               + LLM_WEIGHT * s["llm"]["confidence"] * (s["llm"]["energy"] - 0.5) / 4
                               if s.get("llm") else m[i] for i, s in enumerate(songs)])
             ranks = blend.argsort(kind="stable").argsort()
+        pcts = ranks / max(1, len(songs) - 1)
+        for i, s in enumerate(songs):  # Gemini's absolute energy: new songs do not move the others between levels
+            if (s.get("llm") or {}).get("vibe_confidence", 0) >= 0.5:
+                pcts[i] = s["llm"]["vibe_energy"]
         timbre = np.array([s["vectors"]["mfcc_mean"][1:] + s["vectors"]["mfcc_std"][1:]
                            + s["vectors"]["spectral_contrast"] for s in songs])
         timbre = (timbre - timbre.mean(axis=0)) / (timbre.std(axis=0) + 1e-6)
@@ -168,7 +172,7 @@ def finalize(songs):
         val_pct, dance_pct, acou_pct = pct("valence"), pct("danceability"), pct("acousticness")
         for i, s in enumerate(songs):
             v = vibes[i]
-            s["energy_pct"] = float(ranks[i] / max(1, len(songs) - 1))
+            s["energy_pct"] = float(pcts[i])
             s["valence_pct"] = float(val_pct[i])
             s["dance_pct"] = float(dance_pct[i])
             s["acoustic_pct"] = float(acou_pct[i])
@@ -424,10 +428,42 @@ MIN_MOOD = 0.5       # live planner: below this a crowd hears the mood break (pa
 
 
 def mood_family(llm):
-    """party | romantic | sad | devotional | chill, or None when Gemini has not answered. A peak-hour song, or a groove
-    in a dance style, is a party song whatever its lyrics say (Jai Jai Shivshankar is 'devotional' and a banger)."""
+    """party | romantic | sad | devotional | chill, or None when Gemini has not answered: the best of its vibe scores,
+    else worked out from its older free-text answer."""
     if not llm or "moment" not in llm:
         return None
+    old = _worded_family(llm)
+    if "vibes" not in llm:
+        return old
+    best = max(("party", "romantic", "sad", "chill"), key=lambda f: vibe_fit(llm, f))
+    # no button is devotional, but Ask the DJ can ask for it: sufi and bhakti songs keep that name unless they are dance songs
+    return "devotional" if old == "devotional" and best != "party" else best
+
+
+DANCE_VIBES = ("groove", "party", "peak")
+IN_VIBE = 0.6         # a song belongs to every vibe it scores at least this on
+
+
+def vibe_fit(llm, mood, level_e=None):
+    """0..1: how well a song fits a mood family at an energy level; None when Gemini has not answered. The party family
+    is three buttons (groove, party, peak): the level says which; without a level, the best of them."""
+    if llm and "vibes" in llm and mood != "devotional":
+        v = llm["vibes"]
+        if mood != "party":
+            return v[mood]
+        return max(v[k] for k in DANCE_VIBES) if level_e is None else v[DANCE_VIBES[0 if level_e < 0.5 else 1 if level_e < 0.75 else 2]]
+    fam = mood_family(llm)
+    return None if fam is None else family_fit(fam, mood)
+
+
+def in_vibe(llm, mood, level_e):
+    fit = vibe_fit(llm, mood, level_e)
+    return fit is not None and fit >= (IN_VIBE if "vibes" in llm and mood != "devotional" else 1.0)
+
+
+def _worded_family(llm):
+    """The family from Gemini's free-text lyric mood. A peak-hour song, or a groove in a dance style, is a party song
+    whatever its lyrics say (Jai Jai Shivshankar is 'devotional' and a banger)."""
     style = llm.get("style")
     if llm["moment"] == "peak" or (llm["moment"] == "groove" and STYLE_MOOD.get(style) == "party"):
         return "party"

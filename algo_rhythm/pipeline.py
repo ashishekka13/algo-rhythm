@@ -4,6 +4,7 @@ a laptop; the web server only reads what these write.
     python -m algo_rhythm.pipeline songs      every original not yet in the library: browser audio, Demucs vocals,
                                               analysis, features -> songs, song_analysis, song_features + the bucket
     python -m algo_rhythm.pipeline details    Gemini song details (song_ai, display names) and search vectors
+    python -m algo_rhythm.pipeline vibes-preview  Gemini's vibe scores against today's labels, logged; saves nothing
     python -m algo_rhythm.pipeline art [--limit N]   one image per song (costs about $0.04 each; see algo_rhythm.art)
     python -m algo_rhythm.pipeline trivia      questions for songs without them: our data and Gemini's facts
 
@@ -19,6 +20,7 @@ files go as soon as the song is uploaded: a Cloud Run task's disk is its memory.
 """
 import argparse
 import hashlib
+import json
 import logging
 import os
 import shutil
@@ -145,11 +147,33 @@ def run_details():
     from algo_rhythm import enrich, repository, search
     done, total = enrich.run_db()
     log.info("song details: %d of %d saved", done, total)
+    vibes, asked = enrich.run_vibes()
+    log.info("vibe scores: %d of %d saved", len(vibes), asked)
     root = Path(tempfile.mkdtemp())
     songs, _ = repository.load_songs(root)
     n = search.build(root, songs)
     log.info("search vectors: %d new", n)
-    return 0 if done == total else 1
+    return 0 if done == total and len(vibes) == asked else 1
+
+
+def run_vibes_preview():
+    """Ask for every song's vibe scores and log old against new, one JSON line a song. Saves nothing."""
+    from algo_rhythm import dj, enrich, live_plan, repository
+    songs, _ = repository.load_songs(Path(tempfile.mkdtemp()))
+    look = lambda s: {"mood": s["mood"], "energy": round(s["energy_pct"], 2), "buttons": [
+        n for n, (lv, m) in live_plan.VIBES.items() if abs(s["energy_pct"] - live_plan.LEVELS[lv]) <= live_plan.BAND
+        and dj.in_vibe(s.get("llm"), m, live_plan.LEVELS[lv])]}
+    old = {s["file"]: look(s) for s in songs}
+    found, asked = enrich.run_vibes(force=True, save=False)
+    for s in songs:
+        if s["file"] in found:
+            s["llm"] = {**s["llm"], **found[s["file"]]}
+    dj.finalize(songs)
+    for s in songs:
+        log.info("VIBE %s", json.dumps({"file": s["file"], "name": s["name"], "old": old[s["file"]], "new": look(s),
+                                        **found.get(s["file"], {})}, ensure_ascii=False))
+    log.info("vibe preview: %d of %d answered, nothing saved", len(found), asked)
+    return 0 if len(found) == asked else 1
 
 
 def run_art(limit=None):
@@ -172,7 +196,7 @@ def run_art(limit=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=("songs", "details", "art", "trivia"))
+    ap.add_argument("step", choices=("songs", "details", "art", "trivia", "vibes-preview"))
     ap.add_argument("--limit", type=int, help="at most this many songs (per task, for songs)")
     ap.add_argument("--refresh", action="store_true", help="trivia: write and check Gemini's facts again for every song")
     args = ap.parse_args(argv)
@@ -182,6 +206,8 @@ def main(argv=None):
         return run_songs(args.limit)
     if args.step == "details":
         return run_details()
+    if args.step == "vibes-preview":
+        return run_vibes_preview()
     if args.step == "trivia":  # questions for every song without them (algo_rhythm.trivia)
         from algo_rhythm import repository, trivia
         log.info("trivia: %d questions stored", trivia.run(args.limit, on_call=repository.log_ai_call, refresh=args.refresh))

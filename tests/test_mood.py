@@ -23,6 +23,17 @@ def main():
     assert dj.mood_fit({"llm": None}, dance) == 0.6  # no Gemini answer: neutral, never gated out
     assert all(t[3] == dj.MIN_MOOD for t in live_plan.TIERS[:-1]) and live_plan.TIERS[-1][3] == 0.0
     assert "mood" in dj.PAIR_KEYS
+    # vibe scores win over the words: a soft happy song is chill, not party; a song belongs to every vibe it scores on
+    soft = song("dance_pop", "groove", "joyful")
+    assert dj.mood_family(soft["llm"]) == "party"
+    soft["llm"]["vibes"] = {"chill": 0.9, "sad": 0.0, "romantic": 0.6, "groove": 0.3, "party": 0.1, "peak": 0.0}
+    assert dj.mood_family(soft["llm"]) == "chill"
+    assert dj.in_vibe(soft["llm"], "chill", 0.125) and dj.in_vibe(soft["llm"], "romantic", 0.375)
+    assert not dj.in_vibe(soft["llm"], "party", 0.375)
+    dance["llm"]["vibes"] = {"chill": 0.1, "sad": 0.0, "romantic": 0.2, "groove": 0.8, "party": 0.5, "peak": 0.1}
+    assert dj.in_vibe(dance["llm"], "party", 0.375) and not dj.in_vibe(dance["llm"], "party", 0.875)  # groove, not peak
+    assert dj.in_vibe(party["llm"], "party", 0.875) and not dj.in_vibe(sad["llm"], "romantic", 0.375)  # no scores: as before
+    assert not dj.in_vibe(None, "party", 0.375)
     print("PASS")
 
 

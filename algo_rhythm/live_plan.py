@@ -102,8 +102,8 @@ class Planner:
 
     def picked(self, i):
         """0..1: how well song i fits the mood the listener picked (1 = that mood); None when on auto."""
-        fam = dj.mood_family(self.songs[i].get("llm"))
-        return None if self.mood is None else 0.5 if fam is None else dj.family_fit(fam, self.mood)
+        fit = None if self.mood is None else dj.vibe_fit(self.songs[i].get("llm"), self.mood, self._level_e)
+        return 0.5 if fit is None and self.mood is not None else fit
 
     def intl(self, i):
         return self.songs[i]["file"].startswith(INTL_DIR)
@@ -111,6 +111,7 @@ class Planner:
     def first_song(self, level_e, start=None, penalty=None):
         """Opening song: right energy for the level, played from its own beginning (longer, so it builds up
         before any mixing starts), preferring a calm start with little singing over it."""
+        self._level_e = level_e
         best, per_song = None, {}
         for i, s in enumerate(self.songs):
             if start and start.lower() not in s["file"].lower():
@@ -152,7 +153,7 @@ class Planner:
         far = abs(cur_e - goal) > 0.15  # the listener wants a different energy: every step must move toward it
         step = min(0.22, 0.5 * abs(cur_e - goal))  # a DJ climbs in 2-3 songs, not 5
         in_band = lambda i: abs(self.songs[i]["energy_pct"] - self._level_e) <= BAND
-        in_mood = lambda i: self.mood is None or self.picked(i) == 1.0
+        in_mood = lambda i: self.mood is None or dj.in_vibe(self.songs[i].get("llm"), self.mood, self._level_e)
         last = (list(self.recent) + [e["song"] for e in st["chain"]])[-INTL_GAP:]
         intl_ok = lambda i: not any(self.intl(j) for j in last) and bases[i][1] == "blend" and bases[i][3] >= INTL_MIN_MATCH
         if toward is not None:  # the song just before a request: chosen for how well it hands over to the request

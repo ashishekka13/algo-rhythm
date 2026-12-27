@@ -14,6 +14,12 @@
 
 ## Unreleased
 
+### Changed: vibes scored by Gemini
+- Gemini scores each song on chill, sad, romantic, groove, party and peak, with an absolute energy. Before, a free-text
+  mood was matched on words, so soft happy songs became party songs, and adding songs moved others between levels.
+- A vibe plays every song that scores 0.6 or more on it; Groove leaves out peak-hour songs.
+- After deploying the server and the jobs image, run `deploy/gcp.sh run-details` once to score the library.
+
 Nothing yet.
 
 ---

@@ -140,7 +140,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   check("vibe: an odd pair from Ask the DJ lights nothing and is spelled out", !o.levels.some(x => x.endsWith("*"))
     && /Holding max energy, romantic mood/.test(o.holding), o.holding);
   o = await load(() => base, {path: "/guest"});
-  check("guest: renders now playing and up next", o.now === "Behti Hawa Sa Tha Woh" && /Up next · blend ?Kabira Encore in 0:31/.test(o.up), [o.now, o.up]);
+  check("guest: renders now playing and up next", o.now === "Behti Hawa Sa Tha Woh" && /Up next ?Kabira Encore in 0:31/.test(o.up), [o.now, o.up]);
   check("guest: has request search and Ask the DJ, no admin controls or view tabs", o.q && o.talk && !o.tabs && o.transport === null && o.levels.length === 0, o);
   check("guest: no script errors, no goodbye beacon", !o.errors.length && o.err === "" && o.beacons === 0, o);
   o = await load(() => base, {path: "/presenter"});
@@ -148,7 +148,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     && o.status === null && /Kabira Encore in 0:31/.test(o.up) && o.meter === null && !/BPM/.test(o.info), [o.now, o.status, o.up, o.meter, o.info]);
   check("presenter: read-only, no script errors, no goodbye beacon", !o.q && !o.tabs && o.transport === null && !o.errors.length && o.err === "" && o.beacons === 0, o);
   o = await load(() => ({...base, status: "idle", now: null, next: []}), {path: "/presenter"});
-  check("presenter idle: Warming up, no up next", o.now === "Warming up…" && o.up === "", [o.now, o.up]);
+  check("presenter idle: says the party starts soon, no up next", o.now === "The party starts soon" && o.up === "", [o.now, o.up]);
 
   // guest feedback: hidden without the "feedback" key; votes post the guest id, show as pressed, can be changed
   const fbState = {...base, feedback: {song: {position: 5, up: 2, down: 1}, mix: {position: 5, up: 0, down: 0, open: true}}};
@@ -168,8 +168,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     });
     await wait(300);
     const D2 = g.D, bs = [...D2.querySelectorAll(".fbb")], byText = t => bs.find(b => b.textContent.includes(t));
-    check("guest feedback: song choices only (the host rates the joins), none pressed", !D2.getElementById("fb").hidden && !D2.getElementById("fbmix")
-      && bs.length === 2 && bs.every(b => b.dataset.t === "song" && b.getAttribute("aria-pressed") === "false"), bs.map(b => b.textContent));
+    check("guest feedback: the song and the last mix can be rated, none pressed", !D2.getElementById("fb").hidden && !D2.getElementById("fbmix").hidden
+      && bs.length === 4 && bs.every(b => b.getAttribute("aria-pressed") === "false"), bs.map(b => b.textContent));
     byText("Loving it").click(); await wait(50);
     const id = fposts[0] && fposts[0].guest;
     check("guest feedback: Loving it posts song up with a guest id", fposts.length === 1 && fposts[0].url === "/feedback" && fposts[0].target === "song"
@@ -180,6 +180,19 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     check("guest feedback: changing the vote keeps the same guest id", fposts[1] && fposts[1].value === "down" && fposts[1].guest === id
       && byText("Not for me").getAttribute("aria-pressed") === "true" && byText("Loving it").getAttribute("aria-pressed") === "false", fposts);
     check("guest feedback: a guest vote never claims to be the host", fposts.every(f => f.host === undefined), fposts);
+    const why = () => D2.getElementById("fbwhy");
+    byText("Smooth").click(); await wait(50);
+    check("guest feedback: Smooth asks nothing more", why().hidden && fposts[2].target === "transition" && fposts[2].value === "up", fposts[2]);
+    byText("Rough").click(); await wait(50);
+    check("guest feedback: Rough asks what felt off, about the songs and the mix", !why().hidden && why().querySelectorAll("fieldset").length === 2
+      && why().querySelectorAll("fieldset button").length === 6 && !!why().querySelector("input"), why().textContent);
+    st = {...fbState, feedback: {song: {position: 5, up: 0, down: 0}, mix: {position: 5, open: false}}};
+    await wait(1200);
+    check("guest feedback: the question stays while they answer, after the mix can no longer be rated", !why().hidden && D2.getElementById("fbmix").hidden);
+    why().querySelector('[data-r="songs"]').click(); why().querySelector('[data-r="long"]').click();
+    why().querySelector("input").value = "gaana match nahi hua"; why().querySelector('[type="submit"]').click(); await wait(50);
+    check("guest feedback: the reasons and their words go with the mix they rated", fposts[4] && fposts[4].url === "/feedback/why" && fposts[4].position === 5
+      && fposts[4].reasons.join() === "songs,long" && fposts[4].note === "gaana match nahi hua" && fposts[4].guest === id && why().hidden, fposts[4]);
     st = {...fbState, feedback: {song: {position: 6, up: 0, down: 0}, mix: null}};
     await wait(1200);
     check("guest feedback: a new song starts unpressed", bs.filter(b => b.dataset.t === "song").every(b => b.getAttribute("aria-pressed") === "false") && !g.errors.length, g.errors);
@@ -224,13 +237,14 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     const rposts = [];
     let st = base;
     const g = open("/guest", async (url, opt) => {
-      if (url === "/songs") return {ok: true, json: async () => [{file: "t.mp3", name: "Tum Hi Ho", mood: "moody"}]};
+      if (url === "/songs") return {ok: true, json: async () => [{file: "t.mp3", name: "Tum Hi Ho", mood: "moody"}, {file: "z.mp3", name: "Zinda", mood: "party"}]};
       if (opt && opt.method === "POST") { rposts.push({url, ...JSON.parse(opt.body)}); return {ok: true, json: async () => st}; }
       return {ok: true, json: async () => st};
     });
     await wait(300);
     const GD = g.D, mineTxt = () => GD.getElementById("mine").textContent.replace(/\s+/g, " ");
     GD.getElementById("byname").value = "Priya";
+    check("request: songs to tap before anything is typed, none already queued", /Or tap one of these.*Zinda/.test(GD.getElementById("results").textContent), GD.getElementById("results").textContent);
     const q = GD.getElementById("q"); q.value = "tu"; q.dispatchEvent(new g.dom.window.Event("input"));
     GD.querySelector("#results button").click(); await wait(50);
     check("request: posts the file with the guest's name", rposts[0] && rposts[0].url === "/request" && rposts[0].file === "t.mp3" && rposts[0].name === "Priya", rposts);
@@ -286,7 +300,10 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     check("presenter: shows the QR guests scan to join, and the code", !P.D.getElementById("join").hidden
       && P.D.getElementById("joinqr").getAttribute("src") === `/qr/${CODE}.svg` && P.D.getElementById("joincodeshow").textContent === CODE
       && !P.errors.length, [P.D.getElementById("joinqr").getAttribute("src"), P.errors]);
-    ps = {...ps, screen: {qr: false}};
+    ps = {...ps, mixing: {from: "Tum Hi Ho", to: "Kabira Encore - YJHD", kind: "echo", progress: .3}};
+    await wait(1500);
+    check("presenter: during a mix it names the song coming in, without DJ words", /Mixing into\s*Kabira Encore\s*$/.test(P.D.getElementById("upnext").textContent), P.D.getElementById("upnext").textContent);
+    ps = {...ps, mixing: null, screen: {qr: false}};
     await wait(1500);
     const qrHidden = P.D.getElementById("join").hidden;
     ps = {...ps, screen: {qr: true}};

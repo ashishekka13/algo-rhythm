@@ -17,7 +17,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from algo_rhythm import config, db, dj, live, live_plan, media, repository, search, storage, tagger
+from algo_rhythm import config, db, dj, live, live_plan, media, mixlearn, repository, search, storage, tagger
 
 log = logging.getLogger("algo_rhythm.library")
 CHECK_S = 300  # how often an instance asks the database whether the library changed (an import ran)
@@ -38,6 +38,13 @@ class Library:
         p = copy.copy(self._planner)
         p.recent, p.mood, p._level_e, p._penalty = [], None, 0.375, {}
         return p
+
+    def learn(self):
+        """Read the votes on mixes again; every planner handed out from now on uses them."""
+        try:
+            self._planner.votes = mixlearn.load({s["file"]: s for s in self.songs})
+        except Exception:
+            log.exception("could not read the votes on mixes; keeping what was learned before")
 
     def song(self, file):
         i = self.by_file.get(file)
@@ -72,6 +79,7 @@ def load():
         (root / art.INDEX).unlink(missing_ok=True)  # the bucket's index, not the copy fetched last time
     lib.art = art.load_index(root)
     lib.signature = signature()
+    lib.learn()
     log.info("library loaded: %d songs (%d skipped) in %.1f s", len(songs), len(skipped), time.monotonic() - t0)
     return lib
 
@@ -87,6 +95,8 @@ def get():
             try:
                 if signature() != lib.signature:
                     lib = _lib["lib"] = load()
+                else:
+                    lib.learn()
             except Exception:
                 log.exception("could not check the library for changes; keeping the loaded one")
         return lib

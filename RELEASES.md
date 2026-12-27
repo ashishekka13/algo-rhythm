@@ -14,6 +14,19 @@
 
 ## Unreleased
 
+### New: the DJ learns from the votes on its mixes
+- Guests can rate the mixes too, not only the host. After "Rough" the page asks what felt off: the songs, the mix, or
+  anything in their own words (Gemini sorts the words into the same reasons). Every part is optional.
+- A mix called rough is made differently next time: another length (32 or 16 beats) and another part of the song. If the
+  songs did not suit each other, that pair comes up less. A rough vote without a reason counts half to each.
+- Kinds of joins that keep going rough (echo-outs, blends across a big tempo or key gap) are picked less, and blends
+  across a big gap last 16 beats when 32 keeps failing. Votes from earlier parties count from the first day.
+
+### Changed: guest page and big screen
+- Guests: the rating comes before the request box, with songs to tap for those who do not want to type.
+- Big screen: before the music the QR code fills the middle, with the site's address and the code to type; "Mixing into"
+  names the song coming in; the text stands clear of the visuals; no DJ terms.
+
 ### Changed: vibe picker and host page
 - Each vibe has its own icon, so Chill and Sad, and Romantic and Groove, are easy to tell apart.
 - A tapped vibe shows it is switching until the server answers, and the page says a new vibe starts with the next songs.

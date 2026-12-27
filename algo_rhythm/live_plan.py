@@ -83,6 +83,7 @@ class Planner:
         self._level_e, self._penalty = 0.375, {}
         self.recent = []  # the songs played so far, in order (Session._plan): spaces out the international songs
         self.mood = None  # a mood family the listener picked (MOODS); None = auto. Held like the energy level.
+        self.votes = None  # mixlearn.Votes: what the rooms thought of earlier mixes; None = no votes (offline, tests)
         self.rng = None   # random.Random: vary the opener and near-tie next songs; None = always the best (offline, tests)
 
     def add_song(self, i):
@@ -197,10 +198,10 @@ class Planner:
             fit = lambda i: bases[i][3] + math.exp(-((self.songs[i]["energy_pct"] - goal) / 0.2) ** 2) \
                 + (0 if toward is None else TOWARD_W * self.base(i, toward)[3])
             ok = sorted(ok, key=lambda i: (-fit(i), i))[:SHORTLIST]
-        out = self._score(ok, bases, prev_w, goal, forced, strict=True) or self._score(ok, bases, prev_w, goal, forced)
+        out = self._score(ok, bases, prev, prev_w, goal, forced, strict=True) or self._score(ok, bases, prev, prev_w, goal, forced)
         return sorted(out, reverse=True)[:BRANCH]
 
-    def _score(self, ok, bases, prev_w, goal, forced, strict=False):
+    def _score(self, ok, bases, prev, prev_w, goal, forced, strict=False):
         out = []
         for i in ok:
             terms0, kind, why, match = bases[i]
@@ -237,6 +238,8 @@ class Planner:
             if best:
                 fresh = 0.0 if forced is not None else self._penalty.get(i, 0.0)  # a request is never held back for being old
                 fresh += INTL_PENALTY if forced is None and self.intl(i) else 0.0
+                if self.votes and forced is None and prev is not None:
+                    fresh += self.votes.cost(self.songs[prev], self.songs[i], kind)
                 out.append((best[0] - fresh, -i, i, best[1], best[2], kind, why, match))
         return out
 

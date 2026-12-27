@@ -111,7 +111,7 @@ algo-rhythm/
     media.py         the one encoding every browser-played file uses
     pipeline.py      Cloud Run Jobs: originals -> library in the database and the bucket
     tagger.py  stems.py  tag_schema.json      audio analysis, Demucs vocals
-    genai.py  enrich.py  search.py  talk.py  mc.py  art.py  review.py  analytics.py  filler.py  lyrics.py
+    genai.py  enrich.py  search.py  talk.py  mc.py  art.py  review.py  mixlearn.py  analytics.py  filler.py  lyrics.py
     config.py  db.py  repository.py  storage.py  importer.py
     static/live.html (start page, host, guest, big screen), static/player.js (the browser's mixer), static/visuals.js, static/ab.html
   tools/             validate_tags, ab_harness, feature_study, explain_mix, make_test_track (synthetic library), lyrics
@@ -187,7 +187,7 @@ Plans the next 4 songs after the locked one. Levels low/medium/high/max = centre
 Pages: `/`, `/p/CODE` (guest), `/p/CODE/host`, `/p/CODE/screen`. JSON under `/api` (see `/docs`): `POST /parties`;
 `GET /p/CODE/state`; host only (header `X-Host-Key`): `/p/CODE/advance {swap?}`, `/sync {playhead, status}`,
 `/transport {action: play|pause|resume|skip|restart|mc_on|mc_off}`, `/vibe {vibe|level}`, `/mood`, `/visuals`; anyone with
-the code: `/request {file, name?}`, `/feedback {guest, target, value}` (the join only for the host), `/react {guest, emoji}`,
+the code: `/request {file, name?}`, `/feedback {guest, target, value}` (song or transition), `/feedback/why {guest, position, reasons, note}` (why a mix was rough), `/react {guest, emoji}`,
 `/talk {text}` (guests: requests and mood only). `GET /api/songs`, `/api/search?q=`, `/media/<file>` (a signed bucket URL or
 the file), WebSocket `/ws/p/CODE[?key=]`. JSON-only POSTs, 4 KB bodies, only library files are served.
 

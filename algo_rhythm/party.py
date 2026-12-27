@@ -32,7 +32,7 @@ import uuid
 import numpy as np
 from sqlalchemy import func, select, text
 
-from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, places, recipe, repository, storage, timing, trivia
+from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, recipe, repository, storage, timing, transition, trivia
 
 log = logging.getLogger("algo_rhythm.party")
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: read off a big screen
@@ -46,6 +46,7 @@ RENDER_SLOTS = threading.BoundedSemaphore(int(os.environ.get("RENDER_SLOTS", "2"
 SWAP_MARGIN_S = 4      # a moved-up request must be ready this long before the join it replaces starts
 REACTION_SHOW_S = 6
 VOTES_PER_MIN, REACTS_PER_MIN, REACTS_ALL_PER_MIN = 10, 20, 240
+NOTE_MAX = 200         # characters of a voter's own words about a rough mix
 REACTIONS = ("🔥", "❤️", "🙌", "💃", "🎉")
 WORLDS = ("auto", "koi", "lanterns", "flowers", "holi")
 
@@ -570,9 +571,13 @@ def _render_and_attach(code, token, swap, t, lib, snap, base, nxt_entry, name, p
     try:
         with t.stage("render"):
             planner = lib.planner()
+            pair = lib.songs[base["entry"]["song"]], lib.songs[nxt_entry["song"]]
+            beats, avoid = (planner.votes.beats(*pair), planner.votes.avoid(*pair)) if planner.votes else (transition.OVERLAP_BEATS, ())
             j = joins.render_join(lib.root, lib.songs, base["entry"], a, base["skip"], nxt_entry,
                                   alternatives=lambda limit: live.alternatives(planner, lib.songs, base["entry"], nxt_entry, limit),
-                                  say=said.append)
+                                  say=said.append, overlap_beats=beats, avoid=avoid)
+            if j.info.get("overlap_beats", transition.OVERLAP_BEATS) != transition.OVERLAP_BEATS:
+                said.append(f"into '{name}': a shorter blend, from the votes on earlier mixes")
     except Exception:
         # the planned join cannot be made: an echo-out (no stretch, no blend checks) into the same part instead
         log.exception("advance %s: the join into '%s' failed; trying an echo-out", code, name)
@@ -717,20 +722,44 @@ def request(code, file, by=None, text=None):
     return act(code, go)
 
 
-def vote(code, guest, target, value, host=False):
-    """A vote on the song on air, or (the host only) the latest join; voting again on the same one replaces it."""
+def vote(code, guest, target, value):
+    """A vote on the song on air or the latest join; voting again on the same one replaces it."""
     if not isinstance(guest, str) or not live_guest_id(guest):
         raise ValueError("bad guest id")
     if target not in ("song", "transition") or value not in ("up", "down"):
         raise ValueError("target is song or transition, value is up or down")
-    if target == "transition" and not host:
-        raise ValueError("only the host rates the joins")
     party_id, st = read(code)
     sess = session_from(st, library.get())
     t = sess.feedback_targets()
     pos = t["song"] if target == "song" else t["mix"] if t["mix_open"] else None
     if pos is None:
         raise ValueError("nothing to rate right now" if target == "song" else "no mix to rate right now")
+    _count_vote(party_id, guest)
+    repository.record_feedback(party_id, pos, guest, target, value)
+    if target == "transition":
+        library.get().learn()
+
+
+def explain(code, guest, position, reasons, note=None):
+    """Why this guest called the mix at `position` rough: any of mixlearn.REASONS, and their own words. It may come
+    after the mix can no longer be rated, since typing takes a while."""
+    if not isinstance(guest, str) or not live_guest_id(guest):
+        raise ValueError("bad guest id")
+    if type(position) is not int or not isinstance(reasons, list) or any(r not in mixlearn.REASONS for r in reasons):
+        raise ValueError(f"position is a number, reasons are any of {', '.join(mixlearn.REASONS)}")
+    if note is not None and not isinstance(note, str):
+        raise ValueError("note is text")
+    note = " ".join((note or "").split())[:NOTE_MAX] or None
+    party_id, _ = read(code)
+    _count_vote(party_id, guest)
+    if not repository.explain_feedback(party_id, position, guest, sorted(set(reasons)), note):
+        raise ValueError("rate the mix rough first")
+    if note:  # saved above first: the words are kept even when Gemini cannot be asked
+        repository.explain_feedback(party_id, position, guest, sorted({*reasons, *mixlearn.note_reasons(note)}), note)
+    library.get().learn()
+
+
+def _count_vote(party_id, guest):
     since = db.now() - datetime.timedelta(seconds=60)
     with repository.session() as s:
         n = s.scalar(select(func.count()).select_from(db.GuestAction).where(
@@ -740,7 +769,6 @@ def vote(code, guest, target, value, host=False):
             raise RateLimited("too many votes; try again in a minute")
         s.add(db.GuestAction(party_id=party_id, guest=guest, kind="vote"))
         s.commit()
-    repository.record_feedback(party_id, pos, guest, target, value)
 
 
 def live_guest_id(g):

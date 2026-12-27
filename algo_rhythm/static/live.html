@@ -427,6 +427,16 @@
     color:var(--ink-2); font-size:17px; font-weight:600; transition:background-color .2s ease, border-color .2s ease, color .2s ease, transform .16s var(--ease); }
   .fbb[aria-pressed="true"] { color:var(--ink); border-color:var(--acc); background:color-mix(in srgb, var(--acc) 16%, transparent); }
   @media (hover:hover) and (pointer:fine) { .fbb[aria-pressed="false"]:hover { color:var(--ink); border-color:rgba(245,248,255,.2); } }
+  .fbmix { display:grid; gap:10px; }
+  .fbmix .rn { color:var(--ink-2); overflow-wrap:anywhere; }
+  .fbmix:not([hidden]) { margin-top:8px; padding-top:18px; border-top:1px solid var(--line); }
+  /* After "Rough": what felt off, about the songs or the mix, all optional */
+  .fbwhy { display:grid; gap:10px; grid-column:1 / -1; padding:14px; border:1px solid var(--line); border-radius:var(--radius-inner); background:rgba(255,255,255,.025); }
+  .fbwhy fieldset { border:0; margin:0; padding:0; min-width:0; display:flex; flex-wrap:wrap; gap:8px; }
+  .fbwhy legend { padding:0 0 6px; font-size:14px; color:var(--ink-2); }
+  .fbwhy fieldset button { min-height:44px; padding:0 14px; border-radius:var(--radius-pill); border:1px solid var(--line); background:rgba(255,255,255,.03); color:var(--ink-2); font-size:15px; font-weight:600; }
+  .fbwhy fieldset button[aria-pressed="true"] { color:var(--ink); border-color:var(--acc); background:color-mix(in srgb, var(--acc) 16%, transparent); }
+  .fbwhy input { font-size:16px; }
   .fbthanks { font-size:14px; color:var(--ink-3); min-height:1.2em; }
   /* Admin: rate the join that just played and the song on air (thumbs up / down, with the room's counts) */
   .rate { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
@@ -485,7 +495,9 @@
   #v-presenter { position:fixed; inset:0; }
   #v-presenter canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .veil { position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(180deg, rgba(9,9,11,.75) 0%, rgba(9,9,11,0) 28%, rgba(9,9,11,0) 50%, rgba(9,9,11,.85) 100%); }
+    background:radial-gradient(ellipse 75% 62% at 14% 92%, rgba(9,9,11,.88) 0%, rgba(9,9,11,.72) 45%, rgba(9,9,11,0) 100%),
+      radial-gradient(ellipse 34% 48% at 94% 14%, rgba(9,9,11,.8) 0%, rgba(9,9,11,0) 100%),
+      linear-gradient(180deg, rgba(9,9,11,.75) 0%, rgba(9,9,11,0) 28%, rgba(9,9,11,0) 50%, rgba(9,9,11,.85) 100%); }
   .p-tl, .p-tr, .p-bl, .p-br { position:absolute; z-index:2; }
   .p-tl { top:4vh; left:4vw; max-width:60vw; }
   .p-tl .wordmark { font-size:clamp(20px, 2vw, 40px); }
@@ -498,6 +510,7 @@
   #meterlabel { font-size:clamp(14px, 1.3vw, 28px); font-weight:600; color:var(--acc); text-transform:capitalize; margin-top:8px; }
   .p-bl { left:4vw; bottom:5vh; width:min(62vw, 1500px); }
   #v-presenter .title { font-size:clamp(72px, min(9vw, 16vh), 172px); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding-bottom:.14em; }
+  #v-presenter #nowlabel, #v-presenter #uplabel { font-size:clamp(14px, 1.2vw, 28px); color:var(--ink-2); }
   #v-presenter .sub { font-size:clamp(18px, 2vw, 44px); }
   #v-presenter .meta { font-size:clamp(14px, 1.2vw, 26px); }
   #v-presenter .track { height:clamp(4px, .6vh, 10px); margin-top:2vh; }
@@ -510,9 +523,21 @@
   .join { margin-top:3vh; display:flex; flex-direction:column; align-items:flex-end; }
   .qr { display:block; background:#fff; border-radius:12px; aspect-ratio:1; max-width:100%; }
   .join .qr { width:clamp(110px, 11vw, 260px); margin-top:8px; }
-  html.st-idle .join .qr { width:clamp(160px, 17vw, 400px); }
-  .join .code { font-family:var(--mono); font-size:clamp(14px, 1.3vw, 30px); font-weight:700; letter-spacing:.2em; color:var(--ink); margin-top:8px; }
-  @media (max-width:700px) { .p-bl { width:auto; right:4vw; bottom:30vh; } .p-br { left:4vw; width:auto; } }
+  .join .site { font-size:clamp(14px, 1.2vw, 28px); color:var(--ink-2); margin-top:10px; }
+  .join .site b { color:var(--ink); }
+  .join .code { font-size:clamp(22px, 2.2vw, 52px); }
+  /* before the music: joining is the main thing, in the middle of the screen */
+  html.st-idle .p-tr { top:46%; right:auto; left:50%; transform:translate(-50%, -50%); }
+  html.st-idle .join { margin:0; align-items:center; }
+  html.st-idle .join .label { font-size:clamp(24px, 3vw, 64px); font-weight:700; letter-spacing:-.01em; }
+  html.st-idle .join .qr { width:min(74vw, 46vh); }
+  html.st-idle .join .site { font-size:clamp(18px, 1.8vw, 40px); }
+  html.st-idle .join .code { font-size:clamp(34px, 4vw, 88px); }
+  html.st-idle #v-presenter .p-bl { width:auto; right:4vw; text-align:center; }
+  html.st-idle #v-presenter .p-bl .title { font-size:clamp(26px, 2.6vw, 56px); }
+  html.st-idle #v-presenter .p-bl .track { display:none; }
+  .join .code { font-family:var(--mono); font-weight:700; letter-spacing:.2em; color:var(--ink); margin-top:8px; }
+  @media (max-width:700px) { .p-bl { width:auto; right:4vw; bottom:30vh; } html.st-idle .p-bl { bottom:5vh; } html.st-idle .p-tr { width:92vw; } .p-br { left:4vw; width:auto; } }
 
   /* Landing: start a party (this device plays the music) or join one with its code */
   #v-landing { max-width:none; margin:0; padding-inline:clamp(16px, 5vw, 72px); padding-top:max(28px, env(safe-area-inset-top)); }
@@ -851,6 +876,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
             <button type="button" class="thumb fbb" data-t="transition" data-v="down" aria-pressed="false" aria-label="Rough join">🌀 Rough <span class="num" id="mixdown"></span></button>
           </div>
         </div>
+        <form class="fbwhy" id="fbwhy" hidden></form>
         <div class="ratecard wait" id="ratewait" hidden><span class="label">The last mix</span><span>Rate the next one while it plays, and for 30 s after.</span></div>
         <div class="fbthanks" id="fbthanks" aria-live="polite"></div>
       </div>
@@ -919,7 +945,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <div class="songart" aria-hidden="true" hidden><img alt=""><img alt=""></div>
       <canvas id="garden" role="img" aria-label="Light garden: decorative visual that moves with the music. Tap to plant a flower."></canvas>
       <div class="over">
-        <div class="nowhead"><div class="art" id="art"></div><span class="label">Now playing</span></div>
+        <div class="nowhead"><div class="art" id="art"></div><span class="label" id="nowlabel">Now playing</span></div>
         <div class="spacer"></div>
         <h1 class="title" id="now">Loading</h1>
         <div class="sub" id="nowsub"></div>
@@ -929,7 +955,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
         <div class="times"><span id="t0">0:00</span><span id="t1">0:00</span></div>
         <div class="upnext" id="upnext" hidden>
           <div class="art" id="upart"></div>
-          <div><div class="label">Up next <span id="upkind"></span></div><div class="n" id="upname"></div></div>
+          <div><div class="label" id="uplabel">Up next</div><div class="n" id="upname"></div></div>
           <span class="count" id="count"></span>
         </div>
         <div class="reacts" id="reacts" role="group" aria-label="Send a reaction to the big screen"></div>
@@ -943,6 +969,23 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <p class="hint" id="gtnote"></p>
       <span class="coins" id="gtcoins" hidden>0</span>
     </section>
+    <section class="glass row fb" id="fb" aria-labelledby="h-fb" hidden>
+      <h2 id="h-fb">How is this song?</h2>
+      <div class="fbrow" role="group" aria-label="This song">
+        <button type="button" class="fbb" data-t="song" data-v="up" aria-pressed="false">👍 Loving it</button>
+        <button type="button" class="fbb" data-t="song" data-v="down" aria-pressed="false">👎 Not for me</button>
+      </div>
+      <div class="fbmix" id="fbmix" hidden>
+        <h2>How was that mix?</h2>
+        <div class="rn" id="ratemix"></div>
+        <div class="fbrow" role="group" aria-label="The last mix">
+          <button type="button" class="fbb" data-t="transition" data-v="up" aria-pressed="false">✨ Smooth</button>
+          <button type="button" class="fbb" data-t="transition" data-v="down" aria-pressed="false">🌀 Rough</button>
+        </div>
+      </div>
+      <form class="fbwhy" id="fbwhy" hidden></form>
+      <div class="fbthanks" id="fbthanks" aria-live="polite"></div>
+    </section>
     <section class="glass row" aria-labelledby="h-req">
       <h2 id="h-req">Request a song</h2>
       <label class="sr" for="q">Search songs</label>
@@ -952,14 +995,6 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <div id="mine" aria-live="polite"></div>
       <div id="who" hidden><label class="sr" for="byname">Your name</label>
         <input id="byname" type="text" maxlength="24" placeholder="Your name for the big screen" autocomplete="nickname"></div>
-    </section>
-    <section class="glass row fb" id="fb" aria-labelledby="h-fb" hidden>
-      <h2 id="h-fb">How is this song?</h2>
-      <div class="fbrow" role="group" aria-label="This song">
-        <button type="button" class="fbb" data-t="song" data-v="up" aria-pressed="false">👍 Loving it</button>
-        <button type="button" class="fbb" data-t="song" data-v="down" aria-pressed="false">👎 Not for me</button>
-      </div>
-      <div class="fbthanks" id="fbthanks" aria-live="polite"></div>
     </section>
     <section class="glass row" aria-labelledby="h-talk">
       <h2 id="h-talk">Ask the DJ</h2>
@@ -984,11 +1019,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
   </div>
   <div class="p-tr">
-    <div class="join" id="join" hidden><div class="label">Scan to request a song</div><img class="qr" id="joinqr" alt="QR code: scan to join the party and request a song"><div class="code" id="joincodeshow"></div></div>
+    <div class="join" id="join" hidden><div class="label">Scan to request a song</div><img class="qr" id="joinqr" alt="QR code: scan to join the party and request a song"><div class="site">or open <b id="joinsite"></b> and type</div><div class="code" id="joincodeshow"></div></div>
   </div>
   <div class="p-bl">
     <div class="by" id="nowby" hidden></div>
-    <div class="label">Now playing</div>
+    <div class="label" id="nowlabel">Now playing</div>
     <h1 class="title" id="now">Loading</h1>
     <div class="sub" id="nowsub"></div>
     <div class="meta" id="nowinfo">Loading</div>
@@ -1009,7 +1044,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
   </aside>
   <div class="p-br" id="upnext" hidden>
     <div class="glass">
-      <div class="label">Up next <span id="upkind"></span></div>
+      <div class="label" id="uplabel">Up next</div>
       <div class="n" id="upname"></div>
       <div class="count" id="count"></div>
     </div>
@@ -1047,7 +1082,6 @@ const has = v => v !== undefined && v !== null && v !== "";
 const split = name => { const i = name.indexOf(" - "); return i > 0 ? [name.slice(0, i), name.slice(i + 3)] : [name, ""]; };
 const short = name => split(name)[0];
 const kindWord = k => k === "echo" ? "echo-out" : k === "cut" ? "cut" : "blend";
-const kindLong = k => k === "echo" ? "echo-out" : k === "cut" ? "cut on the beat" : "blend";
 // "97 BPM · key 10B · energy low · mood": skips whatever an older server did not send
 const meta = e => VIEW === "presenter" ? "" : [has(e.bpm) && `${e.bpm} BPM`, has(e.key) && `key ${e.key}`, has(e.energy) && `energy ${e.energy}`, has(e.mood) && `mood ${e.mood}`]
   .filter(Boolean).join(" · ");
@@ -1309,14 +1343,15 @@ function drawTransport(s) {
 
 // ---- now playing, up next, countdown
 function drawNow(s) {
-  const n = s.now, [title, film] = n ? split(n.name) : ["Warming up…", ""], t = $("now");
+  const n = s.now, [title, film] = n ? split(n.name) : [VIEW === "admin" ? "Warming up…" : "The party starts soon", ""], t = $("now");
   t.textContent = title;
   if (title !== shownNow && shownNow !== null && t.animate && !calm())   // a soft swap when the song changes
     t.animate([{opacity: 0, filter: "blur(6px)", transform: "translateY(6px)"}, {opacity: 1, filter: "blur(0)", transform: "none"}],
       {duration: 520, easing: "cubic-bezier(.23,1,.32,1)"});
   shownNow = title;
   $("nowsub").textContent = film;
-  $("nowinfo").textContent = n ? meta(n) : VIEW === "guest" ? "Request a song below while the DJ gets ready." : VIEW === "presenter" ? "The music starts soon." : "";
+  $("nowinfo").textContent = n ? meta(n) : VIEW === "guest" ? "Request a song below while the DJ gets ready." : VIEW === "presenter" ? (s.screen && s.screen.qr === false ? "The music starts soon." : "Scan the code to pick the first songs.") : "";
+  ifEl("nowlabel", l => l.hidden = !n);
   ifEl("nowby", b => {                                // "Requested by Priya": pops in when a requested song takes over
     const by = n && n.by ? `Requested by ${n.by}` : "";
     if (b.textContent !== by && by && b.animate && !calm()) b.animate([{transform: "scale(.6)", opacity: 0}, {transform: "scale(1.08)", opacity: 1, offset: .6}, {transform: "none"}], {duration: 700, easing: "cubic-bezier(.23,1,.32,1)"});
@@ -1340,13 +1375,13 @@ const left = s => Math.max(0, (s.length_s || 0) - (s.position_s || 0));
 function drawUpNext(s) {
   const box = $("upnext");
   if (!box) return;
-  const n = s.next[0];
+  const m = s.mixing, n = m ? [s.now, ...s.next].find(e => e && e.name === m.to) || {name: m.to} : s.next[0];   // mid-mix the page's song is already the new one
   box.hidden = !n || s.status === "idle";
   if (box.hidden) return;
+  $("uplabel").textContent = m ? "Mixing into" : "Up next";
   $("upname").textContent = short(n.name) + (n.by ? ` (for ${n.by})` : "");
-  ifEl("upkind", k => k.textContent = n.kind ? `· ${kindLong(n.kind)}` : "");
   ifEl("upart", a => a.style.background = artBg(palette(n.name)));
-  $("count").textContent = s.mixing ? (VIEW === "presenter" ? "" : "Mixing now") : s.status === "paused" ? "Paused" : `in ${mmss(left(s))}`;
+  $("count").textContent = s.mixing ? "" : s.status === "paused" ? "Paused" : `in ${mmss(left(s))}`;
   $("count").classList.toggle("soon", !s.mixing && s.status === "playing" && left(s) <= 15);
 }
 
@@ -1421,6 +1456,7 @@ const RULES = t => [
   `Level now: only songs with energy near ${t} are picked (0 is the calmest song in the library, 1 the most intense).`,
   "If the level just changed, each step must move toward it by at least about 0.18, so it reaches the new level in 2 to 3 songs.",
   "Every candidate is scored on tempo, key, sound, vibe, how easy the edges are to mix, and how well its part of the song joins the last one.",
+  "Rough and smooth votes count: a rough mix changes how long the next one lasts and where it lands, or how often the two songs meet.",
   "Songs heard before lose points, so the mix stays fresh. A request is placed 1 to 3 songs ahead, wherever it joins best.",
   "Blend is a beat-matched overlap (tempo gap up to 10%). A cut stops one song on a bar line and lands the next on the same beat (tempo gap up to 12%, the next song eases to its own tempo). Echo-out is for songs without a steady beat or a bigger tempo gap."];
 let whySig = "", whyOpen = null;
@@ -1478,17 +1514,54 @@ function drawFeedback(s) {
   });
   const box = $("fb");
   if (!box) return;
-  // the guest page rates songs only; the host (admin) also rates the join that just played
-  fbNow = {song: f && f.song && f.song.position, transition: VIEW === "admin" && f && f.mix && f.mix.open && f.mix.position};
-  box.hidden = !fbNow.song && !fbNow.transition;
+  fbNow = {song: f && f.song && f.song.position, transition: f && f.mix && f.mix.open && f.mix.position};
+  if (whyPos && fbNow.transition && fbNow.transition !== whyPos) whyAsk(null);   // the next mix is up: drop the old question
+  box.hidden = !fbNow.song && !fbNow.transition && !whyPos;
   ifEl("fbmix", m => m.hidden = !fbNow.transition);
   ifEl("ratewait", w => w.hidden = !!fbNow.transition);
-  ifEl("ratemix", e => e.textContent = fbNow.transition ? `${short(f.mix.from || "")} → ${short(f.mix.to || "")}${f.mix.kind ? ` (${f.mix.kind === "echo" ? "echo-out" : f.mix.kind})` : ""}` : "");
+  ifEl("ratemix", e => e.textContent = fbNow.transition ? `${short(f.mix.from || "")} → ${short(f.mix.to || "")}${VIEW === "admin" && f.mix.kind ? ` (${f.mix.kind === "echo" ? "echo-out" : f.mix.kind})` : ""}` : "");
   ifEl("ratesong", e => e.textContent = f && f.song && f.song.name ? short(f.song.name) : s.now ? short(s.now.name) : "");
   const n = (id, v) => ifEl(id, e => e.textContent = v ? String(v) : "");
   n("songup", f && f.song && f.song.up); n("songdown", f && f.song && f.song.down);
   n("mixup", f && f.mix && f.mix.up); n("mixdown", f && f.mix && f.mix.down);
   for (const b of box.querySelectorAll(".fbb")) b.setAttribute("aria-pressed", votes[`${b.dataset.t}:${fbNow[b.dataset.t]}`] === b.dataset.v);
+}
+// after "Rough": what felt off? The songs, the mix or both, in taps or in their own words; every part is optional
+const WHY = [["The songs", [["songs", "Don't go together"], ["mood", "Mood jumped"]]],
+  ["The mix", [["beats", "Beats clashed"], ["cut", "Singing got cut"], ["long", "Too long"], ["sudden", "Too sudden"]]]];
+let whyPos = null;
+function whyAsk(pos) {
+  const f = $("fbwhy");
+  whyPos = pos; f.hidden = !pos; f.replaceChildren();
+  if (!pos) return;
+  f.append(el("b", "", "What felt off?"));
+  for (const [title, opts] of WHY) {
+    const set = el("fieldset");
+    set.append(el("legend", "", title));
+    for (const [r, text] of opts) {
+      const b = el("button", "", text);
+      b.type = "button"; b.dataset.r = r; b.setAttribute("aria-pressed", "false");
+      b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+      set.append(b);
+    }
+    f.append(set);
+  }
+  const note = el("input"), send = el("button", "btn", "Send");
+  note.type = "text"; note.maxLength = 200; note.placeholder = "Or say it in your own words"; note.setAttribute("aria-label", "What felt off, in your own words");
+  send.type = "submit";
+  f.append(note, send);
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const reasons = [...f.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.r);
+    if (!reasons.length && !note.value.trim()) return whyAsk(null);
+    send.disabled = true;
+    if (await post("/feedback/why", {guest: guestId(), position: pos, reasons, note: note.value})) { if (whyPos === pos) whyAsk(null); thank("Thanks. The DJ learns from this."); }
+    else send.disabled = false;
+  };
+}
+function thank(text) {
+  $("fbthanks").textContent = text;
+  clearTimeout(thank.timer); thank.timer = setTimeout(() => { $("fbthanks").textContent = ""; }, 3000);
 }
 async function vote(b) {
   const t = b.dataset.t, v = b.dataset.v, pos = fbNow[t];
@@ -1497,9 +1570,9 @@ async function vote(b) {
     votes[`${t}:${pos}`] = v;
     const keep = Object.keys(votes).slice(-40);         // only recent plays matter
     votes = Object.fromEntries(keep.map(k => [k, votes[k]])); store("algo-votes", votes);
+    if (t === "transition") whyAsk(v === "down" ? pos : null);
     if (last) drawFeedback(last);
-    $("fbthanks").textContent = VIEW === "admin" ? "Saved. Thanks" : "Thanks";
-    clearTimeout(vote.timer); vote.timer = setTimeout(() => { $("fbthanks").textContent = ""; }, 3000);
+    thank(VIEW === "admin" ? "Saved. Thanks" : "Thanks");
   }
 }
 
@@ -1578,7 +1651,7 @@ function show(s) {
   const qrOn = !s.screen || s.screen.qr !== false;    // the host shows or hides it (the QR switch on the host page)
   safe("join link", () => ifEl("join", j => {         // presenter: a QR of the guest page (the server draws it), and the
     if (qrOn && !$("joinqr").getAttribute("src")) {  // code, for typing on the start page
-      $("joinqr").src = `/qr/${CODE}.svg`; $("joincodeshow").textContent = CODE;
+      $("joinqr").src = `/qr/${CODE}.svg`; $("joincodeshow").textContent = CODE; $("joinsite").textContent = location.host;
     }
     j.hidden = !qrOn;
   }));
@@ -1625,6 +1698,7 @@ const localMatches = q => songs.filter(s => s.name.toLowerCase().includes(q)).sl
 function search() {
   const typed = typedQ(), q = typed.toLowerCase();
   clearTimeout(searchTimer);
+  if (!q) return suggest();
   if (q.length < 3) return showResults(q ? localMatches(q) : []);
   searchTimer = setTimeout(async () => {
     let found;
@@ -1636,6 +1710,16 @@ function search() {
     } catch (e) { found = localMatches(q); }
     if (typedQ() === typed) showResults(found, typed);       // a slow answer for older text is dropped
   }, 250);
+}
+// a guest who has not typed yet: a few songs to tap, in the mood of the song on air when there are enough
+function suggest() {
+  showResults([]);
+  if (VIEW !== "guest" || !songs.length) return;
+  const taken = new Set([last && last.now, ...((last && last.next) || [])].filter(Boolean).map(e => e.name)), free = songs.filter(s => !taken.has(s.name));
+  const same = free.filter(s => last && last.now && s.mood === last.now.mood), from = same.length >= 5 ? same : free;
+  const picks = from.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+  if (!picks.length) return;
+  showResults(picks); $("results").prepend(el("li", "hint", "Or tap one of these"));
 }
 function showResults(list, typed) {
   const ul = $("results");
@@ -1649,7 +1733,7 @@ function showResults(list, typed) {
     const li = el("li"), b = el("button");
     b.type = "button"; b.append(el("span", "", s.name), el("span", "tag", s.mood));
     b.onclick = async () => {
-      $("q").value = ""; ul.replaceChildren(); $("reqmsg").textContent = "";
+      $("q").value = ""; suggest(); $("reqmsg").textContent = "";
       const by = VIEW === "guest" ? $("byname").value.trim() : "";
       if (VIEW === "guest") store("algo-name", by);
       if (await post("/request", by ? {file: s.file, name: by} : {file: s.file})) {
@@ -2169,7 +2253,7 @@ vis = visPrefs();
     $("q").addEventListener("input", search);
     try { songs = await (await fetch(apiPath("/songs"))).json(); } catch (e) { songs = []; }
   }
-  tick(); setInterval(tick, 1000);
+  tick().then(() => { if ($("q") && !typedQ()) suggest(); }); setInterval(tick, 1000);
   connect();
 })();
 }

@@ -511,7 +511,15 @@ def create_app():
         check(code)
         data = await body(request)
         host = await is_host(request, code)
-        return await answer(code, lambda: party.vote(code, data.get("guest"), data.get("target"), data.get("value"), host), host=host)
+        return await answer(code, lambda: party.vote(code, data.get("guest"), data.get("target"), data.get("value")), host=host)
+
+    @app.post("/api/p/{code}/feedback/why")
+    async def feedback_why(code: str, request: Request):
+        check(code)
+        data = await body(request)
+        host = await is_host(request, code)
+        return await answer(code, lambda: party.explain(code, data.get("guest"), data.get("position"), data.get("reasons"),
+                                                        data.get("note")), host=host)
 
     @app.post("/api/p/{code}/react")
     async def react(code: str, request: Request):

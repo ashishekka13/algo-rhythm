@@ -25,7 +25,7 @@ def main(library="test_library"):
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select
 
-    from algo_rhythm import analytics, db, genai, importer, library as lib_mod, live, party, repository, review, server
+    from algo_rhythm import analytics, db, genai, importer, library as lib_mod, live, mixlearn, party, repository, review, server
 
     importer.main([str(library), "--database-url", os.environ["DATABASE_URL"]])
     lib_mod.reset()
@@ -68,14 +68,34 @@ def main(library="test_library"):
         r = c.post(f"/api/p/{code}/feedback", json={"guest": A, "target": "song", "value": "down"})  # changes the vote
         assert {k: r.json()["feedback"]["song"][k] for k in ("position", "up", "down")} == {"position": song_pos, "up": 0, "down": 1}
         assert c.post(f"/api/p/{code}/feedback", json={"guest": B, "target": "song", "value": "up"}).status_code == 200
-        r = c.post(f"/api/p/{code}/feedback", json={"guest": A, "target": "transition", "value": "up"})
-        assert r.status_code == 400 and "host" in r.json()["error"], "guests rate songs only"
+        r = c.post(f"/api/p/{code}/feedback", json={"guest": B, "target": "transition", "value": "down"})
+        assert r.status_code == 200 and r.json()["feedback"]["mix"]["down"] == 1, "guests rate the mixes too"
         r = c.post(f"/api/p/{code}/feedback", json={"guest": A, "target": "transition", "value": "up"}, headers=H)
         assert r.json()["feedback"]["mix"]["up"] == 1, r.json()["feedback"]
         for bad in ({"guest": "x", "target": "song", "value": "up"}, {"guest": A, "target": "dj", "value": "up"},
                     {"guest": A, "target": "song", "value": "meh"}, {"guest": 7, "target": "song", "value": "up"}):
             assert c.post(f"/api/p/{code}/feedback", json=bad).status_code == 400, bad
         party.sync(code, j["start_s"] + j["overlap_s"] + live.MIX_FEEDBACK_S + 1, "paused")  # the mix is over: song votes only
+        # why it was rough may come after the mix can no longer be rated; the DJ has learned it when the answer returns
+        why = lambda g, **k: c.post(f"/api/p/{code}/feedback/why", json={"guest": g, "position": mix_pos, "reasons": ["songs"], **k})
+        assert why(A).status_code == 400, "A called it smooth"
+        for bad in ({"reasons": ["loud"]}, {"reasons": "songs"}, {"position": "2"}, {"note": 5}):
+            assert why(B, **bad).status_code == 400, bad
+        real_ask, mixlearn.note_reasons = mixlearn.note_reasons, lambda note: ["long"]
+        try:
+            assert why(B, note="  bahut   lamba tha ").status_code == 200
+        finally:
+            mixlearn.note_reasons = real_ask
+        with repository.session() as db_s:
+            row = db_s.scalar(select(db.Feedback).where(db.Feedback.guest == B, db.Feedback.target == "transition"))
+            assert (row.reasons, row.note) == (["long", "songs"], "bahut lamba tha"), (row.reasons, row.note)
+            db_s.delete(db_s.scalar(select(db.Feedback).where(db.Feedback.guest == A, db.Feedback.target == "transition")))
+            db_s.commit()
+        assert not lib_mod.get().planner().votes.pairs, "one up, one down: a tie teaches nothing"
+        lib_mod.get().learn()
+        pl = lib_mod.get().planner()
+        a_song, b_song = (lib_mod.get().song(x["entry"]["song"]) for x in (tl[-2], j))
+        assert pl.votes.pairs[a_song["file"], b_song["file"]] == 0.5 and pl.votes.avoid(a_song, b_song), dict(pl.votes.pairs)
         fb = c.get(f"/api/p/{code}/state").json()["feedback"]
         assert fb["mix"]["open"] is False and fb["song"]["position"] == mix_pos, fb
         r = c.post(f"/api/p/{code}/feedback", json={"guest": B, "target": "transition", "value": "down"}, headers=H)
@@ -85,7 +105,7 @@ def main(library="test_library"):
         assert c.post(f"/api/p/{code}/feedback", json={"guest": C, "target": "song", "value": "up"}).status_code == 429
         with repository.session() as db_s:
             rows = {(f.guest, f.target, f.position): f.value for f in db_s.scalars(select(db.Feedback))}
-        assert rows == {(A, "song", song_pos): "down", (B, "song", song_pos): "up", (A, "transition", mix_pos): "up",
+        assert rows == {(A, "song", song_pos): "down", (B, "song", song_pos): "up", (B, "transition", mix_pos): "down",
                         (C, "song", mix_pos): "up"}, rows
         c.post(f"/api/p/{code}/request", json={"file": c.get("/api/songs").json()[5]["file"]})
 

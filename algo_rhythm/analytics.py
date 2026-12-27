@@ -50,7 +50,8 @@ def rows(s):
     plain = lambda model, cols: [_plain(r, cols) for r in s.scalars(select(model).order_by(model.id))]
     return {
         "plays": plays,
-        "feedback": plain(db.Feedback, ("id", "party_id", "position", "guest", "target", "value", "created_at")),
+        "feedback": plain(db.Feedback, ("id", "party_id", "position", "guest", "target", "value", "reasons", "note",
+                                       "created_at")),
         "transition_reviews": plain(db.TransitionReview, ("id", "play_id", "model", "prompt_version", "score", "smooth",
                                                           "issues", "summary", "created_at")),
         "song_requests": plain(db.SongRequest, ("id", "party_id", "text", "song_id", "status", "created_at")),

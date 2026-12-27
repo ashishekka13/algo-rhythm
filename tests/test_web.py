@@ -144,7 +144,7 @@ def main(library="test_library"):
     # guests: votes (song only, rate limited), reactions, talk without host powers
     s = c.post(f"/api/p/{code}/feedback", json={"guest": "guest-0001", "target": "song", "value": "up"}).json()
     assert s["feedback"]["song"]["up"] == 1, s["feedback"]
-    assert c.post(f"/api/p/{code}/feedback", json={"guest": "guest-0001", "target": "transition", "value": "up"}).status_code == 400
+    assert c.post(f"/api/p/{code}/feedback", json={"guest": "guest-0001", "target": "dj", "value": "up"}).status_code == 400
     assert c.post(f"/api/p/{code}/feedback", json={"guest": "x", "target": "song", "value": "up"}).status_code == 400
     s = c.post(f"/api/p/{code}/react", json={"guest": "guest-0001", "emoji": "🔥"}).json()
     assert [r["emoji"] for r in s["reactions"]] == ["🔥"], s["reactions"]

@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from algo_rhythm import dj, joins, live_plan, media, recipe, tagger
+from algo_rhythm import dj, joins, live_plan, media, mixlearn, recipe, tagger
 
 SR = dj.OUT_SR
 EXACT = 3e-3  # "sample for sample": gain curves are simplified to within recipe.TOL (0.002) of the exact gain
@@ -67,6 +67,24 @@ def pair(library, songs, planner, a_name, b_name, kind):
     a = joins.load(library, songs[i], ea["window"])
     jn = joins.render_join(library, songs, ea, a, 0, eb)
     return a, jn, eb
+
+
+def check_votes(library, songs, planner):
+    """What the votes ask of a join (mixlearn): half the overlap, and not the part that went rough."""
+    i, k = (next(n for n, s in enumerate(songs) if x in s["file"]) for x in ("Synth 03", "Synth 06"))
+    ea = planner.first_song(0.5, "Synth 03")
+    w, other = planner.win[k][0], next(w for w in planner.all_windows(k) if abs(w["start_s"] - planner.win[k][0]["start_s"]) > mixlearn.SAME_PART_S)
+    a = joins.load(library, songs[i], ea["window"])
+    out = {}
+    for beats, avoid in ((32, ()), (16, ()), (32, (w["start_s"],))):
+        eb = planner.entry(k, w, {}, "blend", "test", 0.7, 0.0)
+        out[beats, avoid] = joins.render_join(library, songs, ea, a, 0, eb, alternatives=lambda limit: [other],
+                                              overlap_beats=beats, avoid=avoid), eb["window"]["start_s"]
+    (long, at), (short, _), (moved, to) = out.values()
+    print(f"\nvotes: {long.info['overlap_s']} s at 32 beats, {short.info['overlap_s']} s at 16; the part moved from {at:.0f} s to {to:.0f} s")
+    assert short.plan["kind"] == "blend" and short.info["overlap_beats"] == 16
+    assert abs(short.info["overlap_s"] / long.info["overlap_s"] - 0.5) < 0.05
+    assert at == w["start_s"] and moved.info["type"] == "blend" and to == other["start_s"]
 
 
 def check(library, songs, planner, audio, a_name, b_name, kind, label):
@@ -120,6 +138,7 @@ def main(library="test_library"):
     problems += check(library, songs, planner, audio, "Synth 03", "Synth 06", "blend", "blend with vocal swap")
     problems += check(library, songs, planner, audio, "Synth 15", "Synth 12", "blend", "blend, no stems, 2:1 beats")
     problems += check(library, songs, planner, audio, "Synth 05", "Synth 14", "echo", "echo-out")
+    check_votes(library, songs, planner)
     if problems:
         print("\nRECIPE FAIL\n  " + "\n  ".join(problems))
         sys.exit(1)

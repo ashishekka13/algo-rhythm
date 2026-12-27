@@ -75,6 +75,24 @@ def main():
     os.environ.update(CLOUD_RUN_TASK_INDEX="0", CLOUD_RUN_TASK_COUNT="1")
     assert pipeline.run_songs() == 0 and pipeline.done_files() == set(files), "a rerun skips what is done"
 
+    # an original moved to another folder: the same song row at its new path; a second copy is still refused
+    old, new = "phase1/Song 00 - Film 0", "phase2/Song 00 - Film 0"
+    with repository.session() as s:
+        row = s.scalar(select(db.Song).where(db.Song.file == old + ".mp3"))
+        sid, row.name = row.id, "Name from Gemini"
+        s.commit()
+    (src / f"{old}.wav").rename(src / f"{new}.wav")
+    assert pipeline.run_songs() == 0, "a moved song is not a duplicate"
+    with repository.session() as s:
+        row = s.get(db.Song, sid)
+        assert (row.file, row.name) == (new + ".mp3", "Name from Gemini"), (row.file, row.name)
+        assert s.get(db.SongAnalysis, sid).tag["file"] == new + ".mp3"
+        assert s.scalar(select(func.count()).select_from(db.Song)) == len(files)
+    assert (web / f"{new}.mp3").exists() and (web / media.stem_rel(new.replace("/", "__"))).exists()
+    (src / f"{old}.wav").write_bytes((src / f"{new}.wav").read_bytes())
+    assert pipeline.run_songs() == 1, "a real duplicate is still refused"
+    (src / f"{old}.wav").unlink()
+
     # a party plays from what the jobs made: the server fetches audio from the "bucket" into its cache
     library.reset()
     lib = library.get()

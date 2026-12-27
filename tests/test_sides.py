@@ -2,11 +2,14 @@
 
     python -m tests.test_sides [LIBRARY]      (default test_library)
 """
+import concurrent.futures
 import os
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+import numpy as np
 
 
 def main(library="test_library"):
@@ -16,7 +19,7 @@ def main(library="test_library"):
     os.environ.pop("STORAGE_URL", None)
     from fastapi.testclient import TestClient
 
-    from algo_rhythm import accounts, importer, library as lib_mod, party, server
+    from algo_rhythm import accounts, importer, library as lib_mod, party, report, server
 
     importer.main([str(library), "--database-url", os.environ["DATABASE_URL"]])
     lib_mod.reset()
@@ -52,27 +55,42 @@ def main(library="test_library"):
     c.post(p + "/transport", json={"action": "play"}, headers=H)
     party.add_taps(code, {A: 999, B: 5, C: 5})
     v = c.get(p + "/state").json()["cheer"]
-    assert v["taps"] == [party.TAPS_PER_S, 10] and v["share"] == round(12 / 17, 3), v
+    assert v["taps"] == [party.TAPS_PER_SAVE, 10] and v["share"] == round(24 / 29, 3), v
     with c.websocket_connect(f"/ws/p/{code}?role=guest&g={B}") as ws, c.websocket_connect(f"/ws/p/{code}?role=screen") as screen:
         screen.send_json({"type": "tap", "n": 9})      # not a guest: ignored
         ws.send_json({"type": "tap", "n": "9"})        # not a number: ignored
-        ws.send_json({"type": "tap", "n": 7})
+        ws.send_json({"type": "tap", "n": 10})
         end = time.time() + 5
-        while (got := c.get(p + "/state").json()["cheer"]["taps"]) != [12, 17]:
+        while (got := c.get(p + "/state").json()["cheer"]["taps"]) != [24, 20]:
             assert time.time() < end, got
             time.sleep(0.05)
     c.post(p + "/side", json={"guest": C, "name": "Priya", "side": 0})
-    assert c.get(p + "/state").json()["cheer"]["taps"] == [17, 12], "a guest who moves takes their taps along"
+    assert c.get(p + "/state").json()["cheer"]["taps"] == [29, 15], "a guest who moves takes their taps along"
 
     # the card: only once the night is over, only about the guest who asks
     assert c.get(p + f"/card?guest={A}").status_code == 409
     assert c.post(p + "/end", json={}, headers=H).status_code == 200
+    assert c.post(p + "/side", json={"guest": C, "side": 1}).status_code == 409, "the winner stands"
+    built, build = [], report.build
+    report.build = lambda *a, **k: built.append(a) or build(*a, **k)
+    with concurrent.futures.ThreadPoolExecutor(20) as pool:   # the whole room asks at once: the figures are worked out once
+        assert {r.status_code for r in pool.map(lambda i: c.get(p + f"/card?guest=guest-many-{i:04d}"), range(60))} == {200}
+    report.build = build
     k = c.get(p + f"/card?guest={A}").json()
-    assert (k["side"], k["taps"], k["names"], k["songs"], k["guests"]) == (0, 12, ["Kapoors", "Sharmas"], 1, 3), k
-    assert k["winner"] == 1, k                          # 17 / 2 a head against 12
+    assert len(built) == 1, len(built)
+    assert (k["side"], k["taps"], k["names"], k["songs"], k["guests"]) == (0, 24, ["Kapoors", "Sharmas"], 1, 3), k
+    assert k["winner"] == 1, k                          # 29 / 2 a head against 15
     stranger = c.get(p + "/card?guest=guest-z-0009").json()
     assert stranger["side"] is None and stranger["taps"] == 0 and "Priya" not in str(stranger)
     assert c.get(p + "/report", headers=H).json()["sides"]["winner"] == 1
+
+    # a saved party whose song was analysed again: the window keeps its times and gets the new beat numbers
+    song = {"beats": np.arange(400) * 0.6}
+    e = {"window": {"start_beat": 64, "end_beat": 128, "start_s": 30.0, "end_s": 60.0}}
+    w = party._window_in(e, song)["window"]
+    assert (w["start_beat"], w["end_beat"], w["start_s"]) == (50, 100, 30.0), w
+    fits = {"window": {"start_beat": 50, "end_beat": 100, "start_s": 30.0, "end_s": 60.0}}
+    assert party._window_in(fits, song) is fits
     print("SIDES PASS")
 
 

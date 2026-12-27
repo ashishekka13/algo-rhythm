@@ -269,15 +269,17 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       return {ok: true, json: async () => (url === "/songs" ? [] : st)};
     };
     const live = w => { w.WebSocket = class { constructor() { this.readyState = 0; w.live = this; } send(m) { sent.push(JSON.parse(m)); } close() {} }; w.localStorage.setItem("algo-name", '"Asha"'); };
+    const online = d => { const l = d.dom.window.live; l.readyState = 1; l.onmessage({data: JSON.stringify({type: "state", state: st})}); };
     const g = open("/guest", serve, live), t = id => g.D.getElementById(id), way = w => g.D.querySelector(`[data-way="${w}"]`);
     await wait(300);
     check("ways: requesting is first, the others wait behind their buttons", !t("way-request").hidden && t("way-react").hidden && t("way-tap").hidden && t("way-talk").hidden);
+    check("tap: no counting while the live connection is down", t("pad").disabled && t("padtext").textContent === "Connecting…");
+    online(g);
     check("sides: a party that is not a wedding never mentions them", t("sidepick").hidden && !t("namedlg").hasAttribute("open") && t("padtext").textContent === "Tap to the beat", t("padtext").textContent);
     way("tap").click();
     check("ways: the pick shows and is remembered", !t("way-tap").hidden && t("way-request").hidden && way("tap").getAttribute("aria-pressed") === "true"
       && g.dom.window.localStorage.getItem("algo-way") === '"tap"');
     for (let i = 0; i < 3; i++) t("pad").dispatchEvent(new g.dom.window.Event("pointerdown"));
-    g.dom.window.live.readyState = 1;
     await wait(1100);
     check("tap: taps are counted and go together over the live connection, not one request each", t("padnote").textContent === "3 taps" && sent.length === 1
       && sent[0].type === "tap" && sent[0].n === 3 && posts.length === 0, [sent, posts]);
@@ -292,6 +294,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     await wait(300);
     check("sides: at a wedding a guest is asked once, by the sides' names", w("namedlg").hasAttribute("open") && !w("sidepick").hidden && /Ladkewale.*Ladkiwale/.test(w("sidepick").textContent));
     w1.D.querySelector('#sidepick [data-side="1"]').click();
+    online(w1);
     w("nameform").dispatchEvent(new w1.dom.window.Event("submit", {cancelable: true}));
     await wait(50);
     check("sides: the pick is sent with the guest's id and name, and the tap button takes the side", posts[0] && posts[0].url === "/side" && posts[0].side === 1
@@ -302,6 +305,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     await wait(300);
     z("nameform").dispatchEvent(new w2.dom.window.Event("submit", {cancelable: true}));
     z("namedlg").removeAttribute("open");
+    online(w2);
     await wait(1100);
     check("sides: a guest may pick neither, and is not asked again", !posts.length && !z("namedlg").hasAttribute("open") && z("padtext").textContent === "Tap to the beat", posts);
     w2.dom.window.close();

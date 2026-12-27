@@ -30,7 +30,8 @@ import time
 import uuid
 
 import numpy as np
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
+from sqlalchemy.dialects import postgresql, sqlite
 
 from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, recipe, repository, storage, timing, transition, trivia
 
@@ -47,7 +48,7 @@ SWAP_MARGIN_S = 4      # a moved-up request must be ready this long before the j
 REACTION_SHOW_S = 6
 VOTES_PER_MIN, REACTS_PER_MIN, REACTS_ALL_PER_MIN = 10, 20, 240
 SIDE_MAX = 20          # characters in a side's name
-TAPS_PER_S = 12        # counted per guest in one update (about a second): nobody taps to a beat faster
+TAPS_PER_SAVE = 24     # counted per guest in one save (every 2 s): nobody taps to a beat faster
 NOTE_MAX = 200         # characters of a voter's own words about a rough mix
 REACTIONS = ("🔥", "❤️", "🙌", "💃", "🎉")
 WORLDS = ("auto", "koi", "lanterns", "flowers", "holi")
@@ -142,15 +143,26 @@ def _entry_out(e, songs):
     return _plain(out)
 
 
+def _window_in(e, song):
+    """The entry's window with its beat numbers looked up again from its times when they no longer fit: the song may have
+    been analysed again since the party was saved, and its beats moved."""
+    w, b = e.get("window"), song["beats"]
+    if not w or (w["end_beat"] <= len(b) and abs(b[w["start_beat"]] - w["start_s"]) < 0.01):
+        return e
+    sb = min(int(np.abs(b - w["start_s"]).argmin()), len(b) - 2)
+    ends = np.append(b, 2 * b[-1] - b[-2])  # a window may end one beat after the last
+    return {**e, "window": {**w, "start_beat": sb, "end_beat": max(sb + 1, int(np.abs(ends - w["end_s"]).argmin()))}}
+
+
 def _entry_in(e, lib):
     if e is None:
         return None
     i = lib.by_file.get(e["song"])
     if i is None:  # the song left the library since: drop it
         return None
-    out = {**e, "song": i}
+    out = {**_window_in(e, lib.songs[i]), "song": i}
     if "alts" in e:
-        out["alts"] = [{**a, "song": lib.by_file[a["song"]]} for a in e["alts"] if a["song"] in lib.by_file]
+        out["alts"] = [{**_window_in(a, lib.songs[lib.by_file[a["song"]]]), "song": lib.by_file[a["song"]]} for a in e["alts"] if a["song"] in lib.by_file]
     return out
 
 
@@ -827,12 +839,11 @@ def set_sides(code, names):
     act(code, go)
 
 
-def _guest_row(s, party_id, guest):
-    row = s.scalar(select(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest))
-    if row is None:
-        row = db.PartyGuest(party_id=party_id, guest=guest, taps=0)
-        s.add(row)
-    return row
+def _add_guests(s, party_id, guests):
+    """A row for each of these guests, if they have none yet. Two at once are fine: the second insert does nothing."""
+    insert = (postgresql if s.bind.dialect.name == "postgresql" else sqlite).insert
+    s.execute(insert(db.PartyGuest).values([{"party_id": party_id, "guest": g, "taps": 0} for g in sorted(guests)])
+              .on_conflict_do_nothing(index_elements=["party_id", "guest"]))
 
 
 def join_side(code, guest, name, side):
@@ -841,24 +852,33 @@ def join_side(code, guest, name, side):
         raise ValueError("bad guest id")
     if type(side) is not int or side not in (0, 1):
         raise ValueError("side is 0 or 1")
-    with locked(code) as (row, st):  # the lock: a guest's first tap and first pick may arrive together
-        if not st.get("sides"):
-            raise Conflict("this party has no sides")
-        with repository.session() as s:
-            g = _guest_row(s, row.id, guest)
-            g.side, g.name = side, _shown_name(name) or None
-            s.commit()
+    party_id, st = read(code)
+    if not st.get("sides"):
+        raise Conflict("this party has no sides")
+    if st["status"] == "ended":
+        raise Conflict("the party is over")  # the winner stands
+    with repository.session() as s:
+        _add_guests(s, party_id, [guest])
+        s.execute(update(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest)
+                  .values(side=side, name=_shown_name(name) or None))
+        s.commit()
 
 
 def add_taps(code, taps):
-    """{guest: taps since the last update}, from the live connections (algo_rhythm.hub). Only while music plays."""
-    with locked(code) as (row, st):
-        if st["status"] != "playing":
-            return
-        with repository.session() as s:
-            for guest, n in taps.items():
-                _guest_row(s, row.id, guest).taps += min(int(n), TAPS_PER_S)
-            s.commit()
+    """{guest: taps since the last save}, from the live connections (algo_rhythm.hub). Only while music plays. Without
+    the party's lock: a full room tapping must not hold up its views."""
+    party_id, st = read(code)
+    if st["status"] != "playing" or not taps:
+        return
+    by_count = collections.defaultdict(list)  # guests with the same count share one UPDATE
+    for guest, n in taps.items():
+        by_count[min(int(n), TAPS_PER_SAVE)].append(guest)
+    with repository.session() as s:
+        _add_guests(s, party_id, taps)
+        for n, guests in by_count.items():
+            s.execute(update(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest.in_(guests))
+                      .values(taps=db.PartyGuest.taps + n))
+        s.commit()
 
 
 def cheer_view(party_id, st):

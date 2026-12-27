@@ -23,6 +23,7 @@ from algo_rhythm import party
 
 log = logging.getLogger("algo_rhythm.hub")
 TICK_S = float(os.environ.get("HUB_TICK_S", "1.0"))  # a view at least this often, so clocks on the screens keep moving
+TAP_SAVE_S = 2.0
 CHANNEL = "party"
 INSTANCE = uuid.uuid4().hex[:12]  # this process: its own NOTIFYs are not acted on twice
 _notify_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="notify")
@@ -33,7 +34,8 @@ class _Party:
     def __init__(self, loop):
         self.screens = set()           # (websocket, host)
         self.guests = {}               # websocket -> guest id, for the guests' screens (the host's guest count)
-        self.taps = {}                 # guest id -> taps since the last view (guests tapping along)
+        self.taps = {}                 # guest id -> taps since the last save (guests tapping along)
+        self.saving = None             # the task that saves them
         self.presence = None           # (guests, host pages, monotonic time) last written to party_presence
         self.wake = asyncio.Event()
         self.task = None
@@ -94,6 +96,17 @@ async def _presence(code, p, force=False):
             log.exception("could not note the guests of party %s", code)
 
 
+async def _save_taps(code, p):
+    """Save the room's taps every TAP_SAVE_S, one save at a time, apart from the views. Ends when nobody taps."""
+    while p.taps:
+        taps, p.taps = p.taps, {}
+        try:
+            await run_in_threadpool(party.add_taps, code, taps)
+        except Exception:
+            log.exception("could not count the taps of party %s", code)
+        await asyncio.sleep(TAP_SAVE_S)
+
+
 async def _pump(code, p):
     """Send views to the party's screens: on every publish, and every TICK_S (slower while the host is offline). Ends
     when the last screen leaves."""
@@ -108,12 +121,6 @@ async def _pump(code, p):
         if not screens:
             break
         await _presence(code, p)
-        if p.taps:
-            taps, p.taps = p.taps, {}
-            try:
-                await run_in_threadpool(party.add_taps, code, taps)
-            except Exception:
-                log.exception("could not count the taps of party %s", code)
         try:
             built = await run_in_threadpool(party.views, code, tuple({h for _, h in screens}))
             views = {h: json.dumps({"type": "state", "state": v}, ensure_ascii=False) for h, v in built.items()}
@@ -171,7 +178,9 @@ async def serve(ws: WebSocket, code, host, guest=None):
                 except (ValueError, party.NotFound, party.Conflict) as e:
                     await ws.send_text(json.dumps({"type": "error", "error": str(e)}))
             elif m.get("type") == "tap" and guest and type(m.get("n")) is int and m["n"] > 0:
-                p.taps[guest] = min(party.TAPS_PER_S, p.taps.get(guest, 0) + m["n"])  # saved with the next view
+                p.taps[guest] = min(party.TAPS_PER_SAVE, p.taps.get(guest, 0) + m["n"])
+                if p.saving is None or p.saving.done():
+                    p.saving = asyncio.create_task(_save_taps(code, p))
             elif m.get("type") == "ping":
                 await ws.send_text('{"type":"pong"}')
     except WebSocketDisconnect:

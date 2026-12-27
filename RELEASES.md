@@ -17,8 +17,8 @@
 ### New: guests choose how to join in
 - The guest page has four ways: **Request** (first, as before), **React**, **Tap along** and **Ask the DJ**. The page
   remembers the guest's pick. The song stays on top, and below it one question at a time: the mix, then the song.
-- **Tap along:** taps bloom in the big screen's visuals. They travel once a second over the live connection and are added
-  up in one row per guest (`party_guests`), so a long night takes no more storage than a short one.
+- **Tap along:** taps bloom in the big screen's visuals. They travel over the live connection and are added up
+  every 2 s in one row per guest (`party_guests`), so a long night takes no more storage than a short one.
 - **Wedding or sangeet**, picked on the start page: guests may join Ladkewale or Ladkiwale (the host can rename them under
   More), and the line between the two along the big screen's bottom edge moves with their taps, counted per person. No
   other party shows sides.
@@ -32,7 +32,8 @@
 ### Fixed: songs that were always echoed out for an uncertain tempo
 - 12 of the 27 flagged songs can blend again. Each was checked by ear and by a second beat tracker, and only songs where
   the two agree are in `tempo_fixes.json`: 6 had the right beats, 6 get new ones. The other 15 keep the echo-out.
-- **Deploy:** run `python -m algo_rhythm.pipeline tempo` (a job) before the new server starts: it analyses the 6 again.
+- **Deploy:** run `python -m algo_rhythm.pipeline tempo` (a job) before the new server starts, with no party on: it analyses
+  the 6 again. After any later run, restart the server: a running one keeps the beats it loaded.
 
 ### New: the DJ learns from the votes on its mixes
 - Guests can rate the mixes too, not only the host. After "Rough" the page asks what felt off: the songs, the mix, or

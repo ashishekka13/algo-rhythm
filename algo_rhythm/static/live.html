@@ -1725,14 +1725,15 @@ function waySetup() {
   $("pad").addEventListener("pointerdown", tap);
   $("pad").addEventListener("click", e => { if (e.detail === 0) tap(e); });   // the keyboard; a finger already counted
   setInterval(() => {                                 // the taps go once a second, over the live connection
-    if (!taps || !sock || sock.readyState !== 1) return;
+    if (!taps || !live()) return;
     sock.send(JSON.stringify({type: "tap", n: Math.min(12, taps)})); taps = 0;
   }, 1000);
 }
 let taps = 0, tapsAll = 0;
+const live = () => !!sock && sock.readyState === 1;   // taps only travel over the live connection
 function tap(e) {
   const pad = $("pad");
-  if (pad.disabled) return;
+  if (pad.disabled || !live()) return;
   taps++; tapsAll++;
   $("padnote").textContent = `${tapsAll} tap${tapsAll === 1 ? "" : "s"}`;
   if (calm() || !pad.animate) return;
@@ -1749,8 +1750,8 @@ function drawCheer(s) {
   const c = s.cheer, names = c && c.names;
   ifEl("pad", p => {                                  // guest
     const on = s.status === "playing", side = names ? mySide() : null;
-    p.disabled = !on; p.classList.toggle("side0", side === 0); p.classList.toggle("side1", side === 1);
-    $("padtext").textContent = !on ? (s.status === "paused" ? "Paused" : "Tap along once the music starts") : side !== null ? `Tap for ${names[side]}` : "Tap to the beat";
+    p.disabled = !on || !live(); p.classList.toggle("side0", side === 0); p.classList.toggle("side1", side === 1);
+    $("padtext").textContent = !on ? (s.status === "paused" ? "Paused" : "Tap along once the music starts") : !live() ? "Connecting…" : side !== null ? `Tap for ${names[side]}` : "Tap to the beat";
     $("sidepick").hidden = !names;
     if (!names) return;
     for (const b of $("sidepick").querySelectorAll("button")) b.textContent = names[b.dataset.side];
@@ -1768,10 +1769,10 @@ function drawCheer(s) {
     if (!c) return;
     if (seenTaps && seenTaps.length === c.taps.length) c.taps.forEach((n, i) => {   // new taps bloom, on their side's half
       const half = c.taps.length === 2 ? .5 : 1;
-      for (let k = Math.min(5, n - seenTaps[i]); k > 0; k--) setTimeout(() => {
+      for (let k = Math.min(8, n - seenTaps[i]); k > 0; k--) setTimeout(() => {
         const at = (i + Math.random()) * half;        // above the song's name on the left, above "up next" on the right
         G.tap && G.tap(at, at < .6 ? .06 + Math.random() * .26 : .3 + Math.random() * .32);
-      }, Math.random() * 900);
+      }, Math.random() * 1800);                       // the counts come every 2 s
     });
     seenTaps = c.taps;
   });
@@ -1787,8 +1788,12 @@ async function showCard() {
   if (cardOn) return;
   cardOn = true;
   try {
-    const r = await fetch(apiPath(`/card?guest=${encodeURIComponent(guestId())}`));
-    if (!r.ok) throw new Error(r.status);
+    let r;
+    for (let i = 0; i < 3 && !(r && r.ok); i++) {     // the whole room asks at once: a phone that got no answer waits a little and asks again
+      if (i) await new Promise(done => setTimeout(done, 1000 + Math.random() * 3000));
+      r = await fetch(apiPath(`/card?guest=${encodeURIComponent(guestId())}`)).catch(() => null);
+    }
+    if (!r || !r.ok) throw new Error("no card");
     const c = await r.json(), cv = el("canvas"), said = await paintCard(cv, c);
     const blob = await new Promise(done => cv.toBlob(done, "image/png")), file = new File([blob], "algo-rhythm-night.png", {type: "image/png"});
     const url = URL.createObjectURL(blob), canShare = !!(navigator.canShare && navigator.canShare({files: [file]}));

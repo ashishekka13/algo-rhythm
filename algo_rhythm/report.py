@@ -13,8 +13,10 @@ The disagreements here (joins the planner rated >= CONFIDENT that the room voted
 per-party view of sql/analytics.sql query 3's idea. If CONFIDENT or MIN_VOTES change, change that query too.
 """
 import datetime
+import functools
 import logging
 import math
+import threading
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, select
@@ -250,10 +252,24 @@ def build(party_id, narrate=False):
     return out
 
 
+_night_lock = threading.Lock()
+
+
+@functools.lru_cache(maxsize=32)
+def _night_of(party_id):
+    return build(party_id)
+
+
+def _night(party_id):
+    """An ended party's figures, worked out once: every guest's phone asks for its card in the same second."""
+    with _night_lock:
+        return _night_of(party_id)
+
+
 def card(party_id, guest):
     """What a guest takes home: their taps, side, coins and requests that played, with the room's favourite song. No
     other guest's name is in it."""
-    d = build(party_id)
+    d = _night(party_id)
     with repository.session() as s:
         me = s.scalar(select(db.PartyGuest).where(db.PartyGuest.party_id == party_id, db.PartyGuest.guest == guest))
         coins = s.scalar(select(func.sum(db.TriviaAnswer.coins)).where(

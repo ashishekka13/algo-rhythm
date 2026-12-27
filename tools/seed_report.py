@@ -31,7 +31,7 @@ def main():
         if old:
             plays = list(s.scalars(select(db.Play.id).where(db.Play.party_id == old)))
             s.execute(delete(db.TransitionReview).where(db.TransitionReview.play_id.in_(plays or [-1])))
-            for t in (db.Play, db.Feedback, db.Reaction, db.SongRequest, db.TriviaAnswer, db.GuestAction):
+            for t in (db.Play, db.Feedback, db.Reaction, db.SongRequest, db.TriviaAnswer, db.GuestAction, db.PartyGuest):
                 s.execute(delete(t).where(t.party_id == old))
             s.execute(delete(db.Party).where(db.Party.id == old))
             s.commit()

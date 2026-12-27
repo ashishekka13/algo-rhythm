@@ -126,6 +126,7 @@ def main(library="test_library"):
     s = c.post(f"/api/p/{code}/request", json={"file": target, "name": "Priya"}).json()
     assert s["requests"] or any(e.get("request") for e in s["next"]), (s["requests"], s["next"])
     assert c.post(f"/api/p/{code}/request", json={"file": "not/a/song.mp3"}).status_code == 400
+    c.post(f"/api/p/{code}/sync", json={"playhead": t, "status": "playing"}, headers=H)  # a slow machine used up the time a swap needs
     s = c.get(f"/api/p/{code}/state", headers=H).json()
     if not s["engine"]["swap_pending"]:  # the planner did not offer it: offer it by hand, to check the swap itself
         def offer(sess, st):

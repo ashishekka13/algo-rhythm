@@ -659,7 +659,36 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     check("pulse: the drop at 11.2 fires once and reaches the world's climax (koi for a low song)",
       st.events.filter(e => e === "drop").length === 1 && st.climax === "koi", [st.events, st.climax]);
     check("pulse: no script errors", !V.errors.length && V.D.getElementById("err").textContent === "", V.errors);
+    g.set({pulse: {...P(st.pos), beats: [st.pos + 0.5, st.pos + 20], drops: [{t: st.pos + 4, kind: "drop"}], sung: [[st.pos, st.pos + 1.5]]}});
+    V.run(1400);
+    const sang = st.voice, gathering = st.build;
+    V.run(2000);
+    check("pulse: the light opens while someone sings and settles after; it gathers before a new song takes over",
+      sang > 0.8 && st.voice < 0.25 && gathering > 0.3 && st.build > gathering && !V.errors.length, [sang, st.voice, gathering, st.build]);
+    V.run(1000);
+    check("pulse: the gathering ends when the new song is in", st.build === 0, st.build);
+    g.set({pulse: {...P(st.pos), beats: [st.pos + 0.1], sung: null}});
+    V.run(2600);
+    const before = st.beats;
+    V.run(2000);
+    check("pulse: when the server goes quiet the beat goes on from the BPM", st.mode === "bpm" && st.beats > before, [st.mode, before, st.beats]);
     V.dom.window.close();
+
+    // the big screen says whose request it is when the song starts, not when a screen opens halfway through it
+    let ask = {...base, now: entry("A - x"), next: []};
+    const Q = vis("/presenter", () => ask), shout = () => Q.D.getElementById("shout");
+    await wait(300);
+    const quiet = shout().hidden;
+    ask = {...ask, now: entry("B - y", {by: "Priya"}), position_s: 2};
+    await wait(1100);
+    check("requests: the big screen shouts the name when a requested song starts", quiet && !shout().hidden && shout().textContent === "Priyaasked for this one", [quiet, shout().hidden, shout().textContent]);
+    await wait(5100);
+    check("requests: it goes after five seconds and the small tag stays", shout().hidden && Q.D.getElementById("nowby").textContent === "Requested by Priya" && !Q.errors.length, Q.errors);
+    Q.dom.window.close();
+    const Late = vis("/presenter", () => ({...base, now: entry("B - y", {by: "Priya"}), position_s: 40}));
+    await wait(300);
+    check("requests: no shout for a song already well under way", Late.D.getElementById("shout").hidden && !Late.D.getElementById("nowby").hidden, Late.errors);
+    Late.dom.window.close();
 
     // the world follows the playing song's energy; a mix into a song of another energy migrates; an echo-out says so
     const low = entry("A - x", {energy: "low"}), max = entry("B - y", {energy: "max"}), mid = entry("C - z", {energy: "medium"});

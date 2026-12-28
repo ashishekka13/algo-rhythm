@@ -65,6 +65,12 @@ const heart = c => { c = q8(c); return sprite("h" + c, 64, 64, x => {
   x.fillStyle = `rgba(${white(c, .25)},.9)`; x.beginPath(); x.moveTo(32, 56);
   x.bezierCurveTo(2, 36, 6, 6, 32, 22); x.bezierCurveTo(58, 6, 62, 36, 32, 56); x.fill();
 }); };
+const beam = c => { c = q8(c); return sprite("b" + c, 128, 512, x => {   // a stage light: narrow at the lamp, wide and faint at the floor
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, `rgba(${white(c, .5)},.9)`); g.addColorStop(.25, `rgba(${c},.4)`); g.addColorStop(1, `rgba(${c},0)`);
+  x.fillStyle = g;
+  for (let i = 0; i < 6; i++) { const w = 60 - i * 9; x.globalAlpha = .24; x.beginPath(); x.moveTo(62, 0); x.lineTo(66, 0); x.lineTo(64 + w, 512); x.lineTo(64 - w, 512); x.fill(); }   // stacked, so the edges are soft
+}); };
 function spr(S, img, x, y, r, a) {
   if (a <= .004 || r <= .2) return;
   S.c.globalAlpha = a > 1 ? 1 : a;
@@ -126,6 +132,33 @@ function fxDraw(S, a) {
       c.save(); c.translate(m.x, m.y); c.rotate(m.rot); c.globalAlpha = clamp(al * .9);
       c.drawImage(petal(m.c, m.c2), 0, -m.size * .2, m.size, m.size * .4); c.restore();
     } else spr(S, glow(m.c), m.x, m.y, m.size * 3, Math.sin(Math.PI * k) * .9 * a);
+  }
+}
+
+// ---- the singer: ribbons of light that open while someone sings and settle when the voice stops
+function voiceDraw(S, cols, a) {
+  if (S.voice < .02) return;
+  const c = S.c, N = 40, x0 = S.w * .16, x1 = S.w * .8;                // clear of the party code on the right
+  const fade = col => { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.25, `rgba(${col},1)`); g.addColorStop(.75, `rgba(${col},1)`); g.addColorStop(1, `rgba(${col},0)`); return g; };
+  for (let k = 0; k < 3; k++) {
+    const amp = (36 + 26 * k) * S.u * S.voice * (1 + .35 * S.beatEnv), y0 = S.h * (.34 + .03 * k), col = cols[k % cols.length];
+    c.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const x = i / N, y = y0 + Math.sin(Math.PI * x) * amp * (Math.sin(x * (7 + 2 * k) - S.t * (1.5 + .3 * k)) + .5 * Math.sin(x * 15 + S.t * 2.1 + k));
+      if (i) c.lineTo(x0 + (x1 - x0) * x, y); else c.moveTo(x0, y);
+    }
+    c.strokeStyle = fade(col);
+    c.lineWidth = 16 * S.u; c.globalAlpha = clamp(.09 * S.voice * a); c.stroke();
+    c.strokeStyle = fade(white(col, .4));
+    c.lineWidth = 2.4 * S.u; c.globalAlpha = clamp(.55 * S.voice * a); c.stroke();
+  }
+}
+// ---- stage lights over the livelier worlds: they swing slowly, brighten on the beat and cross over on each downbeat
+function beamsDraw(S, cols, a) {
+  const c = S.c, n = S.q > .7 ? 4 : 2, L = S.h * 1.25, al = (.34 + .3 * S.beatEnv + .25 * S.climax) * a;
+  for (let i = 0; i < n; i++) {
+    const x = S.w * (i + .5) / n, side = i % 2 ? 1 : -1, ang = side * S.swing * .3 + Math.sin(S.t * .45 + i * 1.7) * .16;
+    c.save(); c.translate(x, -S.h * .06); c.rotate(ang); c.globalAlpha = clamp(al); c.drawImage(beam(cols[i % cols.length]), -L * .2, 0, L * .4, L); c.restore();
   }
 }
 
@@ -522,7 +555,7 @@ function mandala(img) {
 // ---- the engine
 function garden(canvas, big, touch) {
   const g = {energy: "medium", mood: null, pal: null, bpm: 0, clear: false, playing: true, pulse: null, kaleido: false, scene: null, mix: null,
-    stats: {frames: 0, stills: 0, beats: 0, downbeats: 0, events: [], climax: "", world: null, mode: "bpm", pos: null, q: 1, motes: 0, mixKind: null},
+    stats: {frames: 0, stills: 0, beats: 0, downbeats: 0, events: [], climax: "", world: null, mode: "bpm", pos: null, q: 1, motes: 0, mixKind: null, voice: 0, build: 0},
     run() {},                                                         // replaced below once the canvas draws
     set(o) {
       const arrived = "pulse" in o && o.pulse !== g.pulse;            // the same object again (a redraw) is not a new reading
@@ -536,7 +569,7 @@ function garden(canvas, big, touch) {
   try { ctx = canvas && canvas.getContext && canvas.getContext("2d"); } catch (e) { ctx = null; }
   if (!ctx) return g;                                                 // no canvas support: the page works without the visual
   const S = {c: ctx, w: 1, h: 1, u: 1, area: 1, q: 1, t: 0, fx: {rings: [], blooms: [], motes: []}, glints: NEUTRAL,
-    bass: 0, treble: .3, rms: .6, bright: 1, beatEnv: 0, downAt: -99, dropAt: -99, climax: 0};
+    bass: 0, treble: .3, rms: .6, bright: 1, beatEnv: 0, voice: 0, build: 0, swing: 1, side: 1, downAt: -99, dropAt: -99, climax: 0};
   let cur = null, nxt = null, dpr = 1, dprCap = 2, raf = 0, prev = 0, times = [], lastBeat = -1, lastPlant = 0, echoAt = 0, stillSig = "", stillTimer = 0;
   const clk = {pos: null, last: 0, err: 0, cursor: 0};
 
@@ -613,10 +646,12 @@ function garden(canvas, big, touch) {
     if (local === null || Math.abs(p.server_s - local) > 1.5) { clk.pos = clk.cursor = p.server_s; clk.last = now; clk.err = 0; }   // a seek or a new session
     else { clk.pos = local; clk.last = now; clk.err = p.server_s - local; }
   }
-  const pulseOn = () => { const p = g.pulse; return !!(p && isFinite(p.server_s) && Array.isArray(p.beats) && p.beats.length && clk.pos !== null); };
+  const pulseOn = () => { const p = g.pulse; return !!(p && isFinite(p.server_s) && Array.isArray(p.beats) && p.beats.length && clk.pos !== null
+    && clk.pos < p.beats[p.beats.length - 1] + 2); };                 // the server went quiet: back to the BPM until it returns
   function beat(strong) {
     g.stats.beats++;
-    if (strong) { g.stats.downbeats++; S.downAt = S.t; }
+    if (strong) { g.stats.downbeats++; S.downAt = S.t; S.side = -S.side; }
+    if (g.onbeat) g.onbeat(strong);
     S.beatEnv = Math.max(S.beatEnv, strong ? 1 : .6);
     cur.beat(strong); if (nxt) nxt.w.beat(strong);
     moodBeat(strong);
@@ -655,6 +690,15 @@ function garden(canvas, big, touch) {
       flashAt = S.t; ring(S, S.w / 2, S.h / 2, Math.min(S.w, S.h) * (strong ? .55 : .38), pick(M.c), strong ? .45 : .3, .9);
     }
   }
+  // the seconds before a new song takes over: light streams in from the edges toward the centre
+  function gather(dt) {
+    if (S.build <= 0 || !g.playing) return;
+    spawn(70 * S.build, dt, () => {
+      const a = rnd(TAU), R = Math.hypot(S.w, S.h) * .55, life = 1.5 - .7 * S.build;
+      mote(S, {x: S.w / 2 + Math.cos(a) * R, y: S.h / 2 + Math.sin(a) * R, vx: -Math.cos(a) * R * .85 / life, vy: -Math.sin(a) * R * .85 / life,
+        life, size: rnd(1.6, 3.4) * S.u, c: pick(S.glints), drag: 0});
+    });
+  }
   function event(kind) {
     g.stats.events.push(kind); if (g.stats.events.length > 50) g.stats.events.shift();
     if (kind === "drop") { S.dropAt = S.t; g.stats.climax = [cur, nxt && nxt.w].filter(Boolean).map(w => w.name).join(","); }
@@ -692,12 +736,19 @@ function garden(canvas, big, touch) {
     const e = pulseOn() && g.pulse.env, i = e && e.dt > 0 ? (clk.pos - e.t0) / e.dt : NaN;
     let rms = e ? sample(e.rms, i) : null, bass = e ? sample(e.bass, i) : null, tre = e ? sample(e.treble, i) : null;
     S.beatEnv *= Math.exp(-dt / .2);
-    if (rms === null) rms = .62;
+    const live = pulseOn() && g.playing, sung = live && g.pulse.sung;   // null: this song's singing is not known
+    const v = sung && sung.some(x => x[0] <= clk.pos && clk.pos < x[1]) ? 1 : 0;
+    S.voice += (v - S.voice) * Math.min(1, dt / (v ? .35 : .8));
+    const drop = live && (g.pulse.drops || []).find(x => x.kind === "drop" && x.t > clk.pos);
+    S.build = drop ? ease(1 - (drop.t - clk.pos) / 8) : 0;
+    S.swing += (S.side - S.swing) * Math.min(1, dt * 1.6);
+    if (rms === null) rms = sung ? .45 + .4 * S.voice : .62;
     if (bass === null) bass = S.beatEnv * .7;
     if (tre === null) tre = .25 + .1 * Math.max(0, ["low", "medium", "high", "max"].indexOf(WORLD_LEVEL[cur.name]));
     S.bass += (bass - S.bass) * Math.min(1, dt / (bass > S.bass ? .06 : .25));
     S.rms += (rms - S.rms) * Math.min(1, dt / .45);
     S.treble += (tre - S.treble) * Math.min(1, dt / .3);
+    g.stats.voice = S.voice; g.stats.build = S.build;
     S.climax = swell(S.t - S.dropAt, .35, 2.5);
     S.bright = clamp(.72 + .42 * S.rms + .22 * S.climax, .5, 1.3);
   }
@@ -741,6 +792,7 @@ function garden(canvas, big, touch) {
     const pace = MOOD[g.mood] ? MOOD[g.mood].pace : 1;
     cur.step(dt * pace); if (nxt) nxt.w.step(dt * pace);
     weather(dt);
+    gather(dt);
     fxStep(S, dt);
     ground();
     const sc = 1 + .022 * S.bass, shake = cur.name === "holi" ? S.bass * 2.2 * S.u : 0, cx = S.w / 2, cy = S.h / 2;
@@ -752,6 +804,11 @@ function garden(canvas, big, touch) {
     kaleido(cur.img, aCur, S.t * .03); if (nxt) kaleido(nxt.w.img, aNxt, S.t * .03);
     cur.draw(aCur * S.bright); if (nxt) nxt.w.draw(aNxt * S.bright);
     if (nxt && nxt.motes.length) drawMotes(nxt, S.bright);
+    if (big) {                                                        // the big screen's own light: behind small text it would only distract
+      const w = nxt && nxt.p > .5 ? nxt.w : cur, cols = [0, 1, 2, 3].map(i => w.col(i));
+      if (["flowers", "holi"].includes(w.name) || ["party", "peak"].includes(g.mood)) beamsDraw(S, cols, S.bright);
+      voiceDraw(S, cols, S.bright);
+    }
     fxDraw(S, S.bright);
   }
   // Reduced motion: no animation loop at all; one calm frame per song, swapped with a slow fade

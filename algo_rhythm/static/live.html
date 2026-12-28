@@ -165,12 +165,11 @@
   .songart { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:#07070a; }
   .songart img { position:absolute; left:-6%; top:-6%; width:112%; height:112%; object-fit:cover; opacity:0; transition:opacity .9s linear; }
   .songart::after { content:""; position:absolute; inset:0; z-index:2; background:rgba(5,6,9,.86); }
-  .songart.moving { animation:artbeat var(--beat) ease-out infinite; }
+  #v-presenter .songart::after { background:rgba(5,6,9,.46); }   /* the big screen: the art is part of the show; .veil keeps the text readable */
   .songart.moving img:first-child { animation:kb1 28s ease-in-out infinite alternate; }
   .songart.moving img:last-of-type { animation:kb2 28s ease-in-out infinite alternate; }
   @keyframes kb1 { from { transform:scale(1) translate(0, 0); } to { transform:scale(1.1) translate(-3%, -2%); } }
   @keyframes kb2 { from { transform:scale(1.1) translate(2%, -3%); } to { transform:scale(1) translate(-2%, 2%); } }
-  @keyframes artbeat { 0% { transform:scale(1.012); filter:brightness(1.14); } 55%, 100% { transform:none; filter:none; } }
 
   /* Now playing */
   .now { position:relative; overflow:hidden; padding:0; min-height:380px; display:flex; }
@@ -526,6 +525,14 @@
   .by { display:inline-flex; align-self:flex-start; align-items:center; gap:8px; margin-top:6px; padding:6px 14px; border-radius:var(--radius-pill);
     background:rgba(242,184,75,.16); color:var(--warn); font-weight:600; font-size:15px; }
   #v-presenter .by { background:#33260F; font-size:clamp(16px, 1.7vw, 38px); padding:.35em .9em; margin:0 0 1.4vh; }
+  /* Big screen: whose request this is, across the room for a few seconds; the small tag stays after it */
+  .shout { position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none;
+    background:rgba(5,6,9,.93); animation:shout 5s ease both; }
+  .shout[hidden] { display:none; }
+  .shout b { font-size:min(15vw, calc(130vw / var(--n, 8))); line-height:1.05; letter-spacing:-.03em; color:var(--warn); max-width:92vw; overflow-wrap:anywhere; animation:shoutname .8s cubic-bezier(.23,1,.32,1) both; }
+  .shout span { font-size:clamp(24px, 3vw, 64px); font-weight:600; color:var(--ink); margin-top:1vh; }
+  @keyframes shout { 0% { opacity:0; } 8%, 86% { opacity:1; } 100% { opacity:0; } }
+  @keyframes shoutname { from { transform:scale(.7); } to { transform:none; } }
   /* Guest: live reactions and the request's place in the queue */
   .reacts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .reacts button { flex:1; min-width:52px; min-height:52px; border-radius:var(--radius-inner); border:1px solid var(--line); background:rgba(9,9,11,.55); font-size:24px; line-height:1;
@@ -1148,6 +1155,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <div class="meta" id="nowinfo">Loading</div>
     <div class="track"><i id="prog"></i></div>
   </div>
+  <div class="shout" id="shout" hidden><b></b><span>asked for this one</span></div>
   <section class="trivia" id="ptrivia" aria-live="polite" hidden>
     <div class="row3"><span class="label">Song trivia · answer on your phone</span><span class="left" id="ptleft"></span></div>
     <h2 class="q" id="ptq"></h2>
@@ -1311,6 +1319,28 @@ function visPrefs() {                                 // until the server answer
   const world = (url && q.get("world")) || st.world || "auto";
   return {world: world in WORLD_LEVEL ? world : "auto", kaleido: url && q.has("kaleido") ? q.get("kaleido") === "1" : !!st.kaleido};
 }
+// On the computer that plays the music, the visuals follow its player and not the server's report of it, which arrives late
+let heard = null;                                     // {playhead, at: wall clock ms, on: playing}
+const wall = () => performance.timeOrigin + performance.now();
+const heardFrom = VIEW !== "guest" && window.BroadcastChannel ? new BroadcastChannel("algo-pos-" + CODE) : null;
+if (heardFrom) heardFrom.onmessage = e => { heard = e.data; };
+function pulseOf(s) {
+  if (!s.pulse || !heard || !heard.on || wall() - heard.at > 3000) return s.pulse || null;
+  return {...s.pulse, server_s: heard.playhead + (wall() - heard.at) / 1000};
+}
+G.onbeat = strong => {                                // the art breathes on the song's own beat: transform and opacity only, so nothing is repainted
+  const box = document.querySelector(".songart.moving");
+  if (!box || !box.animate || VIEW !== "presenter") return;
+  box.animate([{transform: `scale(${strong ? 1.02 : 1.01})`}, {transform: "none"}], {duration: 420, easing: "ease-out"});
+  box.animate([{opacity: strong ? .8 : .9}, {opacity: 1}], {duration: 420, easing: "ease-out", pseudoElement: "::after"});
+};
+let shoutTimer = 0;
+function shout(name, s) {                             // big screen: "Priya asked for this one", for five seconds
+  const b = $("shout");
+  if (!b || calm() || (s.trivia && s.trivia.phase === "asking")) return;
+  b.firstChild.textContent = name; b.style.setProperty("--n", Math.max(8, name.length));
+  b.hidden = false; clearTimeout(shoutTimer); shoutTimer = setTimeout(() => { b.hidden = true; }, 5000);
+}
 function drawVisual(s) {
   for (const e of [s.now, ...s.next]) if (e && LEVELS.includes(e.energy)) { energyOf.delete(e.name); energyOf.set(e.name, e.energy); }
   while (energyOf.size > 100) energyOf.delete(energyOf.keys().next().value);
@@ -1319,7 +1349,7 @@ function drawVisual(s) {
   const art = url => { const a = url && arts.get(url); return a && a.ok ? a : null; };
   const song = (name, url) => ({world: world(name), pal: (art(url) && art(url).pal) || palette(name), img: art(url) ? art(url).im : null});
   const m = s.mixing, n = s.now;
-  G.set({playing: s.status === "playing", pulse: s.pulse || null, kaleido: vis.kaleido,
+  G.set({playing: s.status === "playing", pulse: pulseOf(s), kaleido: vis.kaleido,
     scene: m ? song(m.from, m.from_art) : song(n && n.name, n && n.art),
     mix: m ? {kind: m.kind, p: m.progress, ...song(m.to, m.to_art)} : null});
 }
@@ -1476,6 +1506,7 @@ function drawNow(s) {
   ifEl("nowby", b => {                                // "Requested by Priya": pops in when a requested song takes over
     const by = n && n.by ? `Requested by ${n.by}` : "";
     if (b.textContent !== by && by && b.animate && !calm()) b.animate([{transform: "scale(.6)", opacity: 0}, {transform: "scale(1.08)", opacity: 1, offset: .6}, {transform: "none"}], {duration: 700, easing: "cubic-bezier(.23,1,.32,1)"});
+    if (by && b.textContent !== by && (s.position_s || 0) < 15) shout(n.by, s);   // not when a screen opens halfway through
     b.textContent = by; b.hidden = !by;
   });
   const a = n && arts.get(n.art), pal = (a && a.ok && a.pal) || palette(n && n.name);   // the art's own colours when it has them
@@ -2274,6 +2305,8 @@ async function hostAction(a) {
 function report(playhead, st) {
   if (st !== "playing" && st !== "paused") return;
   const m = {type: "sync", playhead, status: st};
+  heard = {playhead, at: wall(), on: st === "playing"};
+  if (heardFrom) heardFrom.postMessage(heard);
   if (sock && sock.readyState === 1) sock.send(JSON.stringify(m));
   else fetch(apiPath("/sync"), {method: "POST", headers: headers({"Content-Type": "application/json"}), body: JSON.stringify(m)}).catch(() => {});
 }

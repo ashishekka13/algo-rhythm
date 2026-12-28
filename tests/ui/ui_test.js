@@ -270,15 +270,12 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     };
     const live = w => { w.WebSocket = class { constructor() { this.readyState = 0; w.live = this; } send(m) { sent.push(JSON.parse(m)); } close() {} }; w.localStorage.setItem("algo-name", '"Asha"'); };
     const online = d => { const l = d.dom.window.live; l.readyState = 1; l.onmessage({data: JSON.stringify({type: "state", state: st})}); };
-    const g = open("/guest", serve, live), t = id => g.D.getElementById(id), way = w => g.D.querySelector(`[data-way="${w}"]`);
+    const g = open("/guest", serve, live), t = id => g.D.getElementById(id);
     await wait(300);
-    check("ways: requesting is first, the others wait behind their buttons", !t("way-request").hidden && t("way-react").hidden && t("way-tap").hidden && t("way-talk").hidden);
+    check("guest: every way to join in is in view, with no tabs", ["way-request", "way-react", "way-tap", "way-talk"].every(x => t(x) && !t(x).hidden) && !t("ways"));
     check("tap: no counting while the live connection is down", t("pad").disabled && t("padtext").textContent === "Connecting…");
     online(g);
     check("sides: a party that is not a wedding never mentions them", t("sidepick").hidden && !t("namedlg").hasAttribute("open") && t("padtext").textContent === "Tap to the beat", t("padtext").textContent);
-    way("tap").click();
-    check("ways: the pick shows and is remembered", !t("way-tap").hidden && t("way-request").hidden && way("tap").getAttribute("aria-pressed") === "true"
-      && g.dom.window.localStorage.getItem("algo-way") === '"tap"');
     for (let i = 0; i < 3; i++) t("pad").dispatchEvent(new g.dom.window.Event("pointerdown"));
     await wait(1100);
     check("tap: taps are counted and go together over the live connection, not one request each", t("padnote").textContent === "3 taps" && sent.length === 1
@@ -327,8 +324,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     H.D.getElementById("sidesform").dispatchEvent(new H.dom.window.Event("submit", {cancelable: true}));
     await wait(50);
     const named = posts.find(x => x.url === "/sides");
-    check("host: the families can be renamed at a wedding only; settings sit under More", plainHost && !H.D.getElementById("sidesform").hidden && named && named.names.join() === "Kapoors,Ladkiwale"
-      && named.host && !!H.D.querySelector("#more #triviaswitch") && !H.D.getElementById("more").open && !H.errors.length, [plainHost, named, H.errors]);
+    check("host: the families can be renamed at a wedding only; the party features are in view, not under More", plainHost && !H.D.getElementById("sidesform").hidden && named && named.names.join() === "Kapoors,Ladkiwale"
+      && named.host && !!H.D.getElementById("triviaswitch") && !H.D.querySelector("#more [role=switch], #more #vis, #more #journey") && !H.D.getElementById("more").open && !H.errors.length, [plainHost, named, H.errors]);
     H.dom.window.close();
   }
 
@@ -547,7 +544,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       const on = H.classList.contains("lowpower") && sw.getAttribute("aria-checked") === "true";
       sw.click();
       const off = !H.classList.contains("lowpower") && sw.getAttribute("aria-checked") === "false" && ls.getItem("algo-lowpower") === "false"
-        && sw.textContent === "Visuals on";
+        && /Low power/.test(sw.textContent);
       sw.click();
       const back = H.classList.contains("lowpower") && ls.getItem("algo-lowpower") === "true";
       check("host: low power is on by default; the switch turns the visuals on and off and is remembered", on && off && back && !A.errors.length,

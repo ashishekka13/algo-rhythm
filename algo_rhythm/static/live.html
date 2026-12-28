@@ -327,7 +327,14 @@
   .more { border:0; margin-top:20px; padding:0; }
   .more > summary { min-height:56px; padding:10px 20px; border:1px solid var(--line); border-radius:var(--radius-inner); font-size:18px; }
   .more > summary small { font-size:14px; font-weight:400; color:var(--ink-2); margin-left:8px; }
-  .switches { display:flex; flex-wrap:wrap; gap:8px; }
+  .feats { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
+  .feat { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; align-content:start; text-align:left; padding:12px 14px; min-height:76px; border:1px solid var(--line);
+    border-radius:var(--radius-inner); background:rgba(245,248,255,.04); color:var(--ink); font:inherit; cursor:pointer; }
+  .feat b { font-size:16px; } .feat small { grid-column:1 / -1; color:var(--ink-2); font-size:13px; line-height:1.35; }
+  .feat::after { content:""; grid-area:1 / 2; align-self:center; width:34px; height:20px; border-radius:10px; background:radial-gradient(circle at 10px 50%, var(--ink-2) 6.5px, transparent 7px) rgba(245,248,255,.14); }
+  .feat[aria-checked="true"] { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 12%, transparent); }
+  .feat[aria-checked="true"]::after { background:radial-gradient(circle at 24px 50%, #09090B 6.5px, transparent 7px) var(--acc); }
+  .feat:disabled { opacity:.6; }
   .sidesrow { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; margin-top:14px; }
   .sidesrow .label, .sidesrow .hint { grid-column:1 / -1; }
 
@@ -415,10 +422,19 @@
   .count { font-variant-numeric:tabular-nums; transition:opacity .4s ease; }
   html.offline .count { opacity:.4; }
 
-  /* Guest: the song on top, the guest's own way of joining in below it, the ways to choose from at the thumb */
+  /* Guest: the song, then every way to join in, all in view: one column on a phone, two on a wide screen */
   .side0 { --side:#F5B942; } .side1 { --side:#FF7AB6; }   /* haldi and rani pink; dark text on both */
-  #v-guest { max-width:600px; padding-bottom:0; }
-  #v-guest main { display:flex; flex-direction:column; gap:14px; min-height:calc(100dvh - 78px); }
+  #v-guest { max-width:640px; }
+  #v-guest main, .gcol { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  @media (max-width:899px) {   /* one column: requesting comes before the rest */
+    .gcol { display:contents; } #way-react, #fb, #way-tap, #way-talk { order:1; }
+    #q:placeholder-shown ~ #results li:nth-child(n+5) { display:none; }   /* the first is the heading */
+  }
+  @media (min-width:900px) {
+    #v-guest { max-width:1180px; }
+    #v-guest main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
+    .gcol { gap:20px; }
+  }
   .stage { position:relative; overflow:hidden; padding:0; display:flex; flex:none; }
   .stage .over { padding:16px 18px; gap:4px; }
   .stage .over .spacer, .stage .nowhead, .stage .times, .stage #upart, html.st-idle .stage .track, .stage .sub:empty { display:none; }
@@ -431,21 +447,16 @@
   .stage .upnext .n { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:15px; }
   .stage .upnext .count { font-size:15px; flex:none; }
   html:not(.st-idle) #v-guest .stage .meta { display:none; }   /* BPM and key are the DJ's business */
-  .way { flex:1 1 auto; display:flex; flex-direction:column; min-height:220px; min-width:0; }
+  #way-react h2, #way-request h2, #way-tap h2, #way-talk h2 { font-size:20px; margin-bottom:10px; }
   #way-request #results { max-height:none; }
-  #way-react .reacts { flex:1; margin:0; display:grid; grid-template-columns:repeat(6, 1fr); }
-  #way-react .reacts button { grid-column:span 2; min-height:88px; font-size:44px; }
-  #way-react .reacts button:nth-child(n+4) { grid-column:span 3; }
-  #pad { flex:1; min-height:220px; border:0; border-radius:var(--radius-card); background:var(--side, var(--acc)); color:#09090B; position:relative; overflow:hidden;
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; touch-action:none; user-select:none; -webkit-user-select:none; }
-  #pad b { font-size:clamp(30px, 9vw, 44px); letter-spacing:-.03em; line-height:1.05; } #pad b, #pad span { position:relative; z-index:1; } #pad span { font-size:17px; font-weight:600; min-height:1.4em; }
+  #v-guest .reacts { margin:0; } #v-guest .reacts button { min-height:60px; font-size:30px; }
+  #gtsoon { display:flex; flex-wrap:wrap; gap:2px 10px; align-items:baseline; padding:14px 18px; border-color:color-mix(in srgb, #F5B942 55%, transparent); }
+  #gtsoon[hidden] { display:none; } #gtsoon b { color:#F5B942; } #gtsoon span { color:var(--ink-2); font-size:15px; }
+  #pad { width:100%; min-height:150px; margin-top:12px; border:0; border-radius:var(--radius-card); background:var(--side, var(--acc)); color:#09090B; position:relative; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  #pad b { font-size:clamp(26px, 7vw, 36px); letter-spacing:-.03em; line-height:1.05; } #pad b, #pad span { position:relative; z-index:1; } #pad span { font-size:17px; font-weight:600; min-height:1.4em; }
   #pad:disabled { background:rgba(245,248,255,.1); color:var(--ink-2); opacity:1; cursor:default; }
   #pad i { position:absolute; width:120px; height:120px; margin:-60px 0 0 -60px; border-radius:50%; background:#fff; opacity:0; pointer-events:none; }
-  .dock { position:sticky; bottom:0; z-index:10; display:grid; grid-template-columns:repeat(4, 1fr); background:var(--bg); margin:0 -16px;
-    padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); }
-  .dock button { display:flex; flex-direction:column; align-items:center; gap:4px; min-height:56px; padding:6px 2px; border:0; border-radius:var(--radius-inner); background:none; color:var(--ink-2); font-size:13px; font-weight:600; }
-  .dock svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .dock button[aria-pressed="true"] { color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent); }
   #v-guest .fb { display:grid; gap:8px; flex:none; }
   #v-guest .fb h2 { font-size:16px; letter-spacing:0; }
   #v-guest .fbb { min-height:50px; font-size:16px; }
@@ -896,6 +907,35 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
           <div class="levels" id="levels" role="group" aria-label="Vibe: energy and mood"></div>
           <div id="holding"></div>
         </section>
+        <section class="glass" aria-labelledby="h-set">
+          <h2 id="h-set">Party features</h2>
+          <div class="feats">
+            <button type="button" class="feat" id="triviaswitch" role="switch" aria-checked="false"><b>Song trivia</b><small>Guests answer on their phones for coins</small></button>
+            <button type="button" class="feat" id="boardswitch" role="switch" aria-checked="false"><b>Leaderboard</b><small>Trivia scores on the big screen</small></button>
+            <button type="button" class="feat" id="qrswitch" role="switch" aria-checked="true"><b>Join QR code</b><small>On the big screen, for new guests</small></button>
+            <button type="button" class="feat" id="lowpower" role="switch" aria-checked="true"><b>Low power</b><small>No visuals on this screen, smoother music</small></button>
+          </div>
+          <div class="visrow">
+            <label class="label" for="vis">Visuals</label>
+            <select id="vis">
+              <option value="auto">Auto (follows the song)</option><option value="koi">Koi</option><option value="lanterns">Lanterns</option>
+              <option value="flowers">Flowers</option><option value="holi">Holi</option>
+            </select>
+          </div>
+          <form id="locform" class="locrow">
+            <label class="label" for="mcloc">MC location</label>
+            <input id="mcloc" type="text" maxlength="120" placeholder="City, Country" autocomplete="off">
+            <button class="btn" type="submit">Save</button>
+            <p class="hint" id="lochint"></p>
+          </form>
+          <form id="sidesform" class="sidesrow" hidden>
+            <span class="label">The two families</span>
+            <label class="sr" for="sidea">First side</label><input id="sidea" type="text" maxlength="20" placeholder="Ladkewale" autocomplete="off">
+            <label class="sr" for="sideb">Second side</label><input id="sideb" type="text" maxlength="20" placeholder="Ladkiwale" autocomplete="off">
+            <button class="btn" type="submit" >Save</button>
+            <p class="hint">What the big screen and the phones call them. Guests may pick a side, and their taps move the line on the big screen.</p>
+          </form>
+        </section>
       </div>
     </div>
 
@@ -947,52 +987,20 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       </section>
     </div>
 
-    <details class="more" id="more">
-      <summary><span>More <small>screen and party settings, the queue, why each song</small></span></summary>
-      <div class="row r2">
-        <section class="glass" aria-labelledby="h-set">
-          <h2 id="h-set">Party settings</h2>
-          <div class="switches">
-    <button type="button" class="chip" id="triviaswitch" role="switch" aria-checked="false"
-      title="Song trivia: a question per song on the big screen, guests answer on their phones for coins">Trivia</button>
-    <button type="button" class="chip" id="boardswitch" role="switch" aria-checked="false"
-      title="Show the trivia leaderboard along one side of the big screen">Leaderboard</button>
-    <button type="button" class="chip" id="qrswitch" role="switch" aria-checked="true"
-      title="Show or hide the join QR code on the big screen">QR on big screen</button>
-    <button type="button" class="chip" id="lowpower" role="switch" aria-checked="true"
-      title="Low power: no visuals on this screen, so the music plays smoothly. The big screen keeps them.">Low power</button>
-          </div>
-          <div class="visrow">
-            <label class="label" for="vis">Visuals</label>
-            <select id="vis">
-              <option value="auto">Auto (follows the song)</option><option value="koi">Koi</option><option value="lanterns">Lanterns</option>
-              <option value="flowers">Flowers</option><option value="holi">Holi</option>
-            </select>
-          </div>
-          <form id="locform" class="locrow">
-            <label class="label" for="mcloc">MC location</label>
-            <input id="mcloc" type="text" maxlength="120" placeholder="City, Country" autocomplete="off">
-            <button class="btn" type="submit">Save</button>
-            <p class="hint" id="lochint"></p>
-          </form>
-          <form id="sidesform" class="sidesrow" hidden>
-            <span class="label">The two families</span>
-            <label class="sr" for="sidea">First side</label><input id="sidea" type="text" maxlength="20" placeholder="Ladkewale" autocomplete="off">
-            <label class="sr" for="sideb">Second side</label><input id="sideb" type="text" maxlength="20" placeholder="Ladkiwale" autocomplete="off">
-            <button class="btn" type="submit" >Save</button>
-            <p class="hint">What the big screen and the phones call them. Guests may pick a side, and their taps move the line on the big screen.</p>
-          </form>
-        </section>
-        <section class="glass" aria-labelledby="h-played">
-          <h2 id="h-played">Played so far</h2>
-          <div id="history"></div>
-        </section>
-      </div>
     <section class="row" aria-labelledby="h-journey">
       <h2 id="h-journey">Coming up</h2>
       <div class="journey" id="journey"></div>
       <div id="later"></div>
     </section>
+
+    <details class="more" id="more">
+      <summary><span>More <small>played so far, why each song</small></span></summary>
+      <div class="row">
+        <section class="glass" aria-labelledby="h-played">
+          <h2 id="h-played">Played so far</h2>
+          <div id="history"></div>
+        </section>
+      </div>
 
     <div class="row r3">
       <section class="glass" aria-labelledby="h-why">
@@ -1039,6 +1047,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <span class="chip livechip"><span class="dot" aria-hidden="true"></span><span class="lt">Live</span></span>
   </header>
   <main>
+    <div class="gcol">
     <section class="glass stage" aria-label="Now playing">
       <div class="songart" aria-hidden="true" hidden><img alt=""><img alt=""></div>
       <canvas id="garden" role="img" aria-label="Light garden: decorative visual that moves with the music. Tap to plant a flower."></canvas>
@@ -1058,42 +1067,12 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
         </div>
       </div>
     </section>
-    <div id="gtoast" role="status" hidden><b id="gtres"></b><p id="gtfact"></p></div>
-    <section class="glass row trivia away" id="gtrivia" aria-labelledby="h-trivia" aria-live="polite" hidden>
-      <div class="row3"><h2 id="h-trivia">Song trivia</h2><span class="left" id="gtleft"></span></div>
-      <p class="q" id="gtq"></p>
-      <div class="opts" id="gtopts" role="group" aria-label="Your answer"></div>
-      <p class="hint" id="gtnote"></p>
-      <span class="coins" id="gtcoins" hidden>0</span>
-    </section>
-    <section class="way" id="way-request" aria-labelledby="h-req">
-      <h2 id="h-req">Request a song</h2>
-      <label class="sr" for="q">Search songs</label>
-      <input id="q" type="search" placeholder="Type a song name" autocomplete="off">
-      <ul id="results"></ul>
-      <div id="reqmsg" aria-live="polite"></div>
-      <div id="mine" aria-live="polite"></div>
-      <div id="who" hidden><label class="sr" for="byname">Your name</label>
-        <input id="byname" type="text" maxlength="24" placeholder="Your name for the big screen" autocomplete="nickname"></div>
-    </section>
-    <section class="way" id="way-react" aria-labelledby="h-react" hidden>
+    <section class="glass" id="gtsoon" aria-label="Song trivia" hidden><b>Song trivia is on</b><span>A question pops up here with the songs. Quick answers win coins.</span></section>
+    <section class="glass" id="way-react" aria-labelledby="h-react">
       <h2 id="h-react">Send it to the big screen</h2>
       <div class="reacts" id="reacts" role="group" aria-label="Send a reaction to the big screen"></div>
     </section>
-    <section class="way" id="way-tap" aria-label="Tap along" hidden>
-      <button type="button" id="pad"><b id="padtext">Tap to the beat</b><span id="padnote"></span></button>
-    </section>
-    <section class="way" id="way-talk" aria-labelledby="h-talk" hidden>
-      <h2 id="h-talk">Ask the DJ</h2>
-      <form id="talkform" class="talk">
-        <label class="sr" for="talk">Tell the DJ what you want</label>
-        <input id="talk" type="text" maxlength="300" placeholder="e.g. kuch romantic bajao, or play Kesariya" autocomplete="off">
-        <button id="talkmic" class="btn" type="button" aria-pressed="false" title="Speak instead of typing" hidden>Speak</button>
-        <button id="talksend" class="btn" type="submit">Send</button>
-      </form>
-      <div id="talkreply" class="reply" aria-live="polite"></div>
-    </section>
-    <section class="fb" id="fb" aria-labelledby="h-fb" hidden>
+    <section class="glass fb" id="fb" aria-labelledby="h-fb" hidden>
       <h2 id="h-fb">How is this song?</h2>
       <div class="fbrow" role="group" aria-label="This song">
         <button type="button" class="fbb" data-t="song" data-v="up" aria-pressed="false">👍 Loving it</button>
@@ -1110,12 +1089,42 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       <form class="fbwhy" id="fbwhy" hidden></form>
       <div class="fbthanks" id="fbthanks" aria-live="polite"></div>
     </section>
-    <nav class="dock" id="ways" aria-label="How do you want to join in?">
-      <button type="button" data-way="request" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5l10-2v12.5M6.5 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM16.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>Request</button>
-      <button type="button" data-way="react" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/></svg>React</button>
-      <button type="button" data-way="tap" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>Tap along</button>
-      <button type="button" data-way="talk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-4 4v-4H4z"/></svg>Ask the DJ</button>
-    </nav>
+    </div>
+    <div class="gcol">
+    <section class="glass" id="way-request" aria-labelledby="h-req">
+      <h2 id="h-req">Request a song</h2>
+      <label class="sr" for="q">Search songs</label>
+      <input id="q" type="search" placeholder="Type a song name" autocomplete="off">
+      <ul id="results"></ul>
+      <div id="reqmsg" aria-live="polite"></div>
+      <div id="mine" aria-live="polite"></div>
+      <div id="who" hidden><label class="sr" for="byname">Your name</label>
+        <input id="byname" type="text" maxlength="24" placeholder="Your name for the big screen" autocomplete="nickname"></div>
+    </section>
+    <section class="glass" id="way-tap" aria-labelledby="h-tap">
+      <h2 id="h-tap">Tap along</h2>
+      <p class="hint">Tap this button with the music. Every tap lights up the big screen.</p>
+      <button type="button" id="pad"><b id="padtext">Tap to the beat</b><span id="padnote"></span></button>
+    </section>
+    <section class="glass" id="way-talk" aria-labelledby="h-talk">
+      <h2 id="h-talk">Ask the DJ</h2>
+      <form id="talkform" class="talk">
+        <label class="sr" for="talk">Tell the DJ what you want</label>
+        <input id="talk" type="text" maxlength="300" placeholder="e.g. kuch romantic bajao, or play Kesariya" autocomplete="off">
+        <button id="talkmic" class="btn" type="button" aria-pressed="false" title="Speak instead of typing" hidden>Speak</button>
+        <button id="talksend" class="btn" type="submit">Send</button>
+      </form>
+      <div id="talkreply" class="reply" aria-live="polite"></div>
+    </section>
+    </div>
+    <div id="gtoast" role="status" hidden><b id="gtres"></b><p id="gtfact"></p></div>
+    <section class="glass row trivia away" id="gtrivia" aria-labelledby="h-trivia" aria-live="polite" hidden>
+      <div class="row3"><h2 id="h-trivia">Song trivia</h2><span class="left" id="gtleft"></span></div>
+      <p class="q" id="gtq"></p>
+      <div class="opts" id="gtopts" role="group" aria-label="Your answer"></div>
+      <p class="hint" id="gtnote"></p>
+      <span class="coins" id="gtcoins" hidden>0</span>
+    </section>
   </main>
 </div>
 </template>
@@ -1225,7 +1234,7 @@ if (document.documentElement.classList.contains("lowpower")) G.run(false);
 function setLowPower(on) {
   document.documentElement.classList.toggle("lowpower", on);
   G.run(!on);
-  ifEl("lowpower", b => { b.setAttribute("aria-checked", String(on)); b.textContent = on ? "Low power" : "Visuals on"; });
+  ifEl("lowpower", b => { b.setAttribute("aria-checked", String(on)); });
   try { localStorage.setItem("algo-lowpower", String(on)); } catch (e) {}
 }
 
@@ -1715,13 +1724,8 @@ function reactSetup() {
   }
 }
 
-// ---- guest: the ways to join in. The guest picks one (kept in this browser); requesting is the first.
-function waySetup() {
-  const go = w => {
-    for (const b of $("ways").children) { const on = b.dataset.way === w; b.setAttribute("aria-pressed", String(on)); $("way-" + b.dataset.way).hidden = !on; }
-  };
-  for (const b of $("ways").children) b.onclick = () => { go(b.dataset.way); store("algo-way", b.dataset.way); };
-  if ($("way-" + store("algo-way"))) go(store("algo-way"));
+// ---- guest: tapping along
+function tapSetup() {
   $("pad").addEventListener("pointerdown", tap);
   $("pad").addEventListener("click", e => { if (e.detail === 0) tap(e); });   // the keyboard; a finger already counted
   setInterval(() => {                                 // the taps go once a second, over the live connection
@@ -1900,6 +1904,7 @@ function show(s) {
   safe("QR switch", () => ifEl("qrswitch", b => b.setAttribute("aria-checked", String(qrOn))));
   safe("trivia switch", () => ifEl("triviaswitch", b => b.setAttribute("aria-checked", String(!!s.trivia_on))));
   safe("trivia", () => drawTrivia(s.trivia));
+  safe("trivia note", () => ifEl("gtsoon", e => { e.hidden = !s.trivia_on; }));
   safe("coins", () => ifEl("hcoins", e => { e.hidden = !(myCoinsN > 0 || s.trivia_on); }));   // a guest's coins, beside Live
   safe("guests", () => ifEl("guestcount", e => {     // host: guests with the party open
     const n = s.guests_online || 0;
@@ -2507,7 +2512,7 @@ vis = visPrefs();
   if (VIEW === "presenter") presenterChrome();
   if (VIEW !== "guest") addEventListener("storage", e => { if (e.key === "algo-visuals") { vis = visPrefs(); if (last) drawVisual(last); } });   // another tab changed the visuals
   for (const b of document.querySelectorAll(".fbb")) b.onclick = () => vote(b);
-  if (VIEW === "guest") { talkSetup(); reactSetup(); waySetup(); $("byname").value = store("algo-name") || ""; nameSetup(); myCoins(); }
+  if (VIEW === "guest") { talkSetup(); reactSetup(); tapSetup(); $("byname").value = store("algo-name") || ""; nameSetup(); myCoins(); }
   if ($("q")) {
     $("q").addEventListener("input", search);
     try { songs = await (await fetch(apiPath("/songs"))).json(); } catch (e) { songs = []; }

@@ -33,7 +33,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects import postgresql, sqlite
 
-from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, recipe, repository, storage, timing, transition, trivia
+from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, pulse, recipe, repository, storage, timing, transition, trivia
 
 log = logging.getLogger("algo_rhythm.party")
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: read off a big screen
@@ -1149,6 +1149,11 @@ def views(code, kinds=(False, True)):
     v = sess.view(st["status"])
     v["code"] = code
     v["playhead"] = round(playhead_now(st), 3)
+    try:
+        v["pulse"] = pulse.window(sess.timeline, sess.songs, v["playhead"]) if st["status"] in ("playing", "paused") else None
+    except Exception:  # decoration only: the visuals fall back to the BPM
+        log.exception("could not read the beats of %s", code)
+        v["pulse"] = None
     v["feedback"] = _tallies(party_id, sess)
     v["visuals"] = dict(st.get("visuals") or {"world": "auto", "kaleido": False})
     sc = st.get("screen") or {}

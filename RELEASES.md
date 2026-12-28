@@ -14,6 +14,16 @@
 
 ## Unreleased
 
+### New: the big screen follows the song itself
+- The visuals now move on the song's real beats, through the blends too. Until now the page only guessed them from the
+  BPM. `algo_rhythm/pulse.py` reads the planned timeline and sends the next 12 s with each state; the mix is untouched.
+- Ribbons of light open while someone sings, stage lights swing on the downbeat in the livelier worlds, and light
+  gathers toward the centre in the 8 s before a new song takes over.
+- The song's artwork is clearly visible behind the text.
+- When a requested song starts, the guest's name fills the screen for five seconds, then stays as the small tag.
+- A big screen opened in the same browser as the host page follows its player directly. On another device it follows the
+  server and can trail the sound slightly.
+
 ### New: guests choose how to join in
 - The guest page shows every way to join in at once, with no tabs: request, react, rate, tap along and ask the DJ. One
   column on a phone, two on a laptop. While trivia is on, a note says so.

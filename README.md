@@ -172,14 +172,14 @@ Energy used by the planner = measured energy rank blended with Gemini's class (w
 Only about 8% of pairs pass every gate; the rest join with an echo-out.
 
 ### 4.5 Which part of a song plays (`dj.candidate_windows`)
-Any start, any length from **50 to 140 s** (about 80 s preferred), at least **4 sung phrases**. Scored on the best bit (usually the hook), a lead-in, an instrumental exit, steady drums at the edges, and whether the part **starts and ends between sung lines**. `tools/explain_mix.py` prints this scoring for a real 3-song mix.
+Any start, any length from **50 to 140 s** (about 80 s preferred; a song rated 5 of 5 for how well known it is plays at least 90 s), at least **4 sung phrases**. Scored on the best bit (usually the hook), a lead-in, an instrumental exit, steady drums at the edges, and whether the part **starts and ends between sung lines**. `tools/explain_mix.py` prints this scoring for a real 3-song mix.
 
 ### 4.6 Live planner (`live_plan.py`)
 Plans the next 4 songs after the locked one. Levels low/medium/high/max = centres 0.125/0.375/0.625/0.875 of the energy rank, held until changed. Requests land 1 to 3 songs ahead; a request that fits the song on air takes the next slot. The last 12 songs cannot repeat; played songs get a penalty.
 
 ### 4.7 Engine (`live.py`, `transition.py`)
 - **Blend:** 32 beats, each beat snapped to the real drum hit and warped onto a shared grid in one rubberband call; bass swap; **line-aware vocal swap** (the outgoing voice is cut where a line has ended and none starts within 400 ms; the incoming voice comes in just before a line starts; voices never fade).
-- **Echo-out:** the outgoing song stops on a beat where the singer is between lines, the echo repeats only the music, and the incoming singer is held until a line starts.
+- **Echo-out:** the outgoing song stops on a beat where the singer is between lines, the echo repeats only the music, and the incoming singer is held until a line starts. The old song fades over its last 12 beats into the echo; the new one rises to full level over its first 8.
 - **Every render is measured** (stretch, nudge, loudness jump, bass pile-up, holes); failures audition other parts, then fall back to an echo-out.
 - **Skip to transition** jumps to 10 s before the next join. **Closing the page** stops the server.
 - Simulated audit: transitions cutting a lyric mid-line went from 15% to 3%.

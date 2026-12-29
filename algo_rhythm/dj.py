@@ -54,6 +54,7 @@ WEIGHTS = {"mixability": 1.0, "curve_fit": 1.2, "timbre": 0.5, "hook": 0.4,
 BEAM, BRANCH = 24, 4            # planner keeps the BEAM best partial sets, each tried with BRANCH next songs
 MAX_ATTEMPTS = 8                # re-plan (banning the worst pair) until the QA gate passes
 FLEX_MIN_S, FLEX_MAX_S = 50, 140   # live songs play between these many seconds; the best exit decides where
+HIT_MIN_S = 90                  # ...and a song everybody knows (familiarity 5) for at least this many
 MIN_SUNG_PHRASES = 4           # a played part holds at least this many sung 16-beat phrases: a real verse, not just the intro
 QA_LOUDNESS_JUMP_DB, QA_BASS_PILEUP_DB, QA_NUDGE_MS, QA_STRETCH = 3.5, 3.0, 25, 0.10
 QA_MAX_ECHO_SHARE, QA_MIN_VIBE, QA_MAX_CURVE_ERR, QA_MIN_JOIN = 0.5, 0.75, 0.25, 0.7
@@ -539,9 +540,10 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
     n0 = int(min(max(n0, 4), len(starts)))
     ns = [n0]
     if flex:
-        lo = max(4, 2 * round(FLEX_MIN_S / pair_s))
+        hit = (song.get("llm") or {}).get("familiarity") == 5
+        lo = max(4, 2 * math.ceil(HIT_MIN_S / pair_s) if hit else 2 * round(FLEX_MIN_S / pair_s))
         hi = max(lo, 2 * round(FLEX_MAX_S / pair_s))
-        ns = sorted({int(min(n, len(starts))) for n in range(lo, hi + 1, 2)} | {n0})
+        ns = sorted({int(min(n, len(starts))) for n in range(lo, hi + 1, 2)} | {max(n0, min(lo, len(starts))) if hit else n0})
     med_db = float(np.median(pm["rms_db"])) if pm else 0.0  # the song's typical level: edges far below it are fades or breaks
     voc = np.array(pm["vocal"]) if pm and "vocal" in pm else None
     # "the best bit": the two strongest phrases next to each other (usually the hook); a window should hold it

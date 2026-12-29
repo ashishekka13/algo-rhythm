@@ -109,6 +109,13 @@ def check(library, songs, planner, audio, a_name, b_name, kind, label):
     compare(0.0, J, j.before, "before the join", EXACT)
     compare(J, J + L, j.overlap, "the overlap (MP3)", None, snr=25)
     compare(J + L, J + L + 8, j.nxt.audio[j.nxt_skip:], "after the join", EXACT)
+    if j.plan["kind"] == "echo":  # no hard cut: the old song has faded by its last beat, the new one starts quiet
+        cut, level = int(j.info["fade_s"] * SR), lambda x: float(np.sqrt(np.mean(x ** 2)))
+        assert j.info["fade_s"] > 2 and len(j.overlap) - cut <= j.nxt_skip + 1, j.info
+        whole = a.audio[len(j.before):len(j.before) + cut]
+        assert np.allclose(j.overlap[:10], whole[:10], atol=1e-3), "the fade does not start at full level"
+        assert level(j.overlap[cut - SR // 4:cut]) < 0.8 * level(whole[-SR // 4:]), "the old song did not fade"
+        assert np.allclose(j.overlap[-10:], j.nxt.audio[j.nxt_skip - 10:j.nxt_skip], atol=1e-2), "the new song is not at full level"
     # the seams: no step where one play hands over to the next
     for t in (J, J + L):
         x = recipe.render(plays, t - 0.01, t + 0.01, audio).mean(axis=1)

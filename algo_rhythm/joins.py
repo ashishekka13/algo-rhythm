@@ -232,7 +232,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         nxt = load_in(original)
         kind = nxt_entry["transition_in"] = "echo"
         say(f"into '{name}': {why}{' (tried other parts too)' if n else ''}, used an echo-out")
-    # An echo-out is a hard cut, so it matters even more where the incoming song starts: audition parts too.
+    # An echo-out does not match beats, so it matters even more where the incoming song starts: audition parts too.
     cands = parts()
     best = None
     for w in cands:
@@ -268,4 +268,8 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         if abs(jump) <= 0.85 * dj.QA_LOUDNESS_JUMP_DB and live.dip_db(before, f_overlap, nxt.audio, f_skip, SR) <= 0.75 * dj.QA_MAX_DIP_DB:
             overlap, nxt_skip, info = f_overlap, f_skip, {**info, "filler": filler.STYLE}
             plan.update(fill=fplan["fill"], fill_delay=fplan["delay"])
+    if not info.get("filler"):  # a drum fill already bridges the cut
+        before, overlap, nxt_skip, fade = live.soften_echo(before, overlap, nxt.audio, nxt_skip, SR, plan["src_period_s"],
+                                                           float(np.median(np.diff(nxt.beats))), plan["feedback"], skip)
+        info = {**info, "fade_s": round(fade, 3)}
     return Join(before, overlap, nxt, nxt_skip, info, plan)

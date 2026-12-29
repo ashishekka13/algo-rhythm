@@ -671,9 +671,6 @@
     --glass:#09090b; --line:#252529; --ink:#f6f8fe; --acc:#68d1bf; --acc-2:#d86f99;
     background:#000; min-height:100vh;
   }
-  .wordmark img { width:158px; max-width:100%; height:auto; display:block; }
-  .p-tl .wordmark img { width:clamp(112px,16vw,322px); }
-  @media(max-width:540px) { header.top .wordmark img { width:30vw; } }
   html.lowpower :is(.songart,.art) { display:none; }
   #levels .lvl { --c:#68d1bf; }
   #levels :is([data-v="sad"],[data-v="romantic"],[data-v="peak"]) { --c:#e48eae; }
@@ -701,10 +698,7 @@
   #note { fill:#f6f8fe; }
   #tape { fill:#68d1bf; }
   #trackNo { fill:#f2abc6; }
-  #deckSession, #still { position:absolute; top:4vh; z-index:2; }
-  #deckSession { right:4vw; color:#68d1bf; text-transform:uppercase; font:600 clamp(14px,1.5vw,38px) var(--mono); letter-spacing:.12em; }
-  #still { left:50%; transform:translateX(-50%); }
-  body.idle #still:not(:focus) { opacity:0; }
+  #deckSession { position:absolute; top:4vh; z-index:2; right:4vw; color:#68d1bf; text-transform:uppercase; font:600 clamp(14px,1.5vw,38px) var(--mono); letter-spacing:.12em; }
   #v-presenter.deck-mode .p-bl { width:41vw; top:46%; bottom:auto; transform:translateY(-50%); text-align:left; }
   #v-presenter.deck-mode .title { font:italic 700 min(var(--title-size,8vw),14vh)/.99 Georgia,serif;
     letter-spacing:-.055em; overflow-wrap:anywhere; padding:.08em .08em .13em 0; -webkit-line-clamp:3; text-wrap:balance; }
@@ -945,7 +939,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
 <template id="t-admin">
 <div id="v-admin" class="shell">
   <header class="top">
-    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
+    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
     <nav class="tabs" aria-label="Views">
       <a href="host" aria-current="page" data-to="host">Host</a><a href="." target="_blank" rel="noopener" data-to="guest">Guest</a><a href="screen" target="_blank" rel="noopener" data-to="screen">Big screen</a>
     </nav>
@@ -1134,7 +1128,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <p class="hint" id="cardmsg" role="status"></p>
   </dialog>
   <header class="top">
-    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
+    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
     <span class="grow"></span>
     <button type="button" class="chip" id="hname" title="Change your name" hidden></button>
     <span class="chip coinchip" id="hcoins" title="Your trivia coins in this party" hidden><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#f5b942"/><circle cx="10" cy="10" r="6.2" fill="none" stroke="#b9781a" stroke-width="1.6"/></svg><b id="hcoinsn">0</b><span class="sr"> coins</span></span>
@@ -1263,12 +1257,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
   </div>
   <div id="deckSession" hidden></div>
   <div id="deckMemory" hidden></div>
-  <button type="button" class="btn" id="still" aria-pressed="false" hidden>Still</button>
   <div class="songart" aria-hidden="true" hidden><img alt=""><img alt=""></div>
   <canvas id="garden" role="img" aria-label="Light garden: decorative visual that moves with the music."></canvas>
   <div class="veil"></div>
   <div class="p-tl">
-    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
+    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
   </div>
   <div class="p-tr">
     <div class="join" id="join" hidden><div class="label">Scan to request a song</div><img class="qr" id="joinqr" alt="QR code: scan to join the party and request a song"><div class="site">or open <b id="joinsite"></b> and type</div><div class="code" id="joincodeshow"></div></div>

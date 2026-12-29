@@ -16,7 +16,6 @@ function cassetteDisplay() {
     tape = $("tapeBox"),
     wheels = tape.querySelectorAll(".reel");
   const screen = $("v-presenter"),
-    still = $("still"),
     media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let raf = 0,
     previous = 0,
@@ -147,13 +146,8 @@ function cassetteDisplay() {
     return 0;
   }
   // Two consecutive five-second windows with sustained frame misses fall back
-  // to a still. Keep no frame history, and allow a manual retry on the TV.
+  // to a still until the next song, which tries motion again. Keep no frame history.
   let start = 0, frames = 0, slow = 0, misses = 0, hostStill = false;
-  function setFrozen(value) {
-    frozen = value;
-    still.setAttribute("aria-pressed", String(frozen));
-    still.textContent = frozen ? "Resume motion" : "Still";
-  }
   function moving() {
     return active && !document.hidden && !paused && !hostStill && !frozen && !media?.matches;
   }
@@ -166,7 +160,7 @@ function cassetteDisplay() {
       if (now - previous > 20) slow++;
       if (now - start >= 5000) {
         misses = slow > frames * 0.05 ? misses + 1 : 0;
-        if (misses >= 2) setFrozen(true);
+        if (misses >= 2) frozen = true;
         frames = slow = 0;
         start = now;
       }
@@ -208,10 +202,6 @@ function cassetteDisplay() {
   }
   document.addEventListener("visibilitychange", refresh);
   media?.addEventListener?.("change", refresh);
-  still.onclick = () => {
-    setFrozen(!frozen);
-    refresh();
-  };
 
   function label(id, text, width, size) {
     const node = $(id);
@@ -224,7 +214,7 @@ function cassetteDisplay() {
     const n = s.now;
     active = !!world && !!n && (s.status === "playing" || s.status === "paused");
     screen.classList.toggle("deck-mode", active);
-    $("deck").hidden = $("deckSession").hidden = still.hidden = !active;
+    $("deck").hidden = $("deckSession").hidden = !active;
     if (!active) {
       $("deckMemory").hidden = true;
       $("deckMemory").textContent = "";
@@ -237,7 +227,6 @@ function cassetteDisplay() {
       return;
     }
     hostStill = !!s.screen?.still;
-    still.hidden = hostStill || !!media?.matches;
     at = performance.now();
     pulse = signal;
     server = pulse?.server_s ?? s.playhead ?? s.position_s ?? 0;
@@ -253,6 +242,7 @@ function cassetteDisplay() {
     const key = (n.track_number || 0) + "/" + n.name;
     if (key !== track) {
       track = key;
+      frozen = false;
       shown = false;
       until = 0;
     }

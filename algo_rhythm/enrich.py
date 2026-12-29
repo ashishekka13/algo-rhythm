@@ -10,6 +10,7 @@ file keep their measured energy. Songs that already have the other details only 
 """
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -71,7 +72,7 @@ SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "name"
     "moment": {"type": "STRING", "enum": MOMENTS}}}}
 
 
-# How well a song fits each of the six vibe buttons (live_plan.VIBES). Kept apart from PROMPT so songs that already have
+# How well a song fits each vibe (live_plan.VIBES; peak is what Ask the DJ's highest level plays). Kept apart from PROMPT so songs that already have
 # the other details are only asked this.
 VIBE_VERSION = "vibes-v2"
 VIBES = ["chill", "sad", "romantic", "groove", "party", "peak"]
@@ -222,6 +223,67 @@ def merged(old, a, names_only, model):
     if old.get("source") == "tracklist":  # the DJ list's phase wins
         new.update(energy=old["energy"], confidence=old["confidence"], source="tracklist")
     return new
+
+
+# How long the room wants a song to go on (live_plan.play_s). Kept apart from the other prompts for the same reason as vibes.
+PULL_VERSION = "pull-v1"
+PULL_PROMPT = """You are an experienced Bollywood DJ playing for Indian guests aged 20 to 45. For each song judge how long the room wants it to
+keep playing once it starts.
+pull (integer 0-100), absolute, not relative to this list:
+ 90-100 = anthem: the room sings or dances to the verses as well as the hook, and groans when it is cut short
+ 70-89 = big hit: everybody knows the hook and most know the verses
+ 50-69 = known for its hook only: after one verse and the hook the room is ready for the next song
+ 25-49 = pleasant, few know it well
+ 0-24 = hardly anybody knows it
+Being famous is not enough: a famous song carried by one hook line is 50-69. Use the whole range; tie as few songs as you can.
+confidence (0-1): how sure you are you know this exact song; under 0.5 if unsure. Do not guess.
+Songs, numbered. Give each answer the song's number as id, and its name exactly as given:
+"""
+PULL_SCHEMA = {"type": "ARRAY", "items": {"type": "OBJECT", "required": ["id", "name", "pull", "confidence"], "properties": {
+    "id": {"type": "INTEGER"}, "name": {"type": "STRING"}, "pull": {"type": "INTEGER"}, "confidence": {"type": "NUMBER"}}}}
+
+
+def ask_pull(model, rows):
+    return genai.generate("enrich-pull", PULL_VERSION, [{"text": PULL_PROMPT + "\n".join(f"{k}. {r['name']}" for k, r in enumerate(rows, 1))}],
+                          PULL_SCHEMA, timeout=300, model=model)
+
+
+def clean_pull(answers):
+    """One score from several answers about a song: their mean, the surer ones counting more."""
+    unit = lambda x: min(1.0, max(0.0, float(x)))
+    conf = [unit(a["confidence"]) for a in answers]
+    pull = sum(c * unit(a["pull"] / 100) for c, a in zip(conf, answers)) / (sum(conf) or 1.0)
+    return {"pull": round(pull, 2), "pull_confidence": round(sum(conf) / len(conf), 2)}
+
+
+def run_pull(model=MODEL):
+    """Database mode: the pull of every active song that has details but no pull yet, added to its answer (song_ai).
+    Each song is asked about twice, in two orders: a score leans on the songs around it. Returns (saved, asked)."""
+    from sqlalchemy import select
+    from algo_rhythm import db, repository
+    with repository.session() as s:
+        todo = [{"id": song.id, "name": Path(song.file).stem} for song, ai in s.execute(
+            select(db.Song, db.SongAI).join(db.SongAI, db.SongAI.song_id == db.Song.id).where(db.Song.status == "active"))
+            if "pull" not in ai.answer]
+    said = {}
+    for turn in (1, 2):
+        rows = random.Random(turn).sample(todo, len(todo))
+        for i in range(0, len(rows), BATCH):
+            part = rows[i:i + BATCH]
+            try:
+                answers = match(part, ask_pull(model, part))
+            except Exception as e:  # the other turn may still answer; a rerun asks about the songs left out
+                print(f"pull {turn}, {i}-{i + len(part)} failed: {type(e).__name__}: {e}", file=sys.stderr)
+                continue
+            for r in part:
+                if r["name"].strip().lower() in answers:
+                    said.setdefault(r["id"], []).append(answers[r["name"].strip().lower()])
+    with repository.session() as s:
+        for sid, found in said.items():
+            ai = s.get(db.SongAI, sid)
+            ai.answer = {**ai.answer, **clean_pull(found)}
+        s.commit()
+    return len(said), len(todo)
 
 
 def run_db(model=MODEL, force=False):

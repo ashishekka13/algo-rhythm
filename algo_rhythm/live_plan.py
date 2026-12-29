@@ -15,13 +15,15 @@ import numpy as np
 from algo_rhythm import dj
 
 # live: the best bit of the next song first (hook + "best"), its own intro only as a tie-breaker
-WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 1.6, "entry": 1.2, "best": 1.0, "mood_pick": 1.5}
+WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 1.6, "entry": 1.2, "best": 1.0, "mood_pick": 1.5, "length": 1.5}
 MOODS = ("auto",) + tuple(dj.MOOD_WORDS)
 # The one control the listener sees: each vibe is an energy level plus a crowd mood (library medians: sad 0.18,
 # chill 0.21, romantic 0.33 (mostly medium), party 0.74).
+# One Party button: every song of the old Peak button was on Party too (77 of 128, Dec 2026). "max" is left to Ask the DJ.
 VIBES = {"chill": ("low", "chill"), "sad": ("low", "sad"), "romantic": ("medium", "romantic"),
-         "groove": ("medium", "party"), "party": ("high", "party"), "peak": ("max", "party")}  # the listener's mood choice; auto = follow the room (keep the current mood)
+         "groove": ("medium", "party"), "party": ("high", "party")}  # the listener's mood choice; auto = follow the room (keep the current mood)
 BUILD_EXTRA_S = 30                                   # the opening song plays this much longer so it can build up first
+PULL_S, PULL_LOW = (60, 120), 0.4           # seconds a song with a pull of PULL_LOW or less, and of 1.0, would best play
 LEVELS = {"low": 0.125, "medium": 0.375, "high": 0.625, "max": 0.875}  # centres of the 4 energy quartiles
 H = 4                                      # songs planned ahead
 BEAM, BRANCH, SHORTLIST = 10, 4, 14
@@ -74,11 +76,24 @@ def weighted_pick(rng, options, temp):
     return rng.choices([o[1] for o in options], weights=[math.exp((o[0] - top) / temp) for o in options])[0]
 
 
+def play_s(song, excerpt_s, votes=None):
+    """How long a song would best play: Gemini's word on how long the room wants it (enrich.PULL_PROMPT; excerpt_s when
+    it is unsure), moved by what the rooms said. A preference among the song's good parts, never a rule."""
+    llm = song.get("llm") or {}
+    want = PULL_S[0] + (PULL_S[1] - PULL_S[0]) * min(1.0, max(0.0, (llm.get("pull", 0.0) - PULL_LOW) / (1 - PULL_LOW)))
+    s = excerpt_s + llm.get("pull_confidence", 0.0) * (want - excerpt_s) + (votes.seconds(song) if votes else 0.0)
+    return min(dj.FLEX_MAX_S, max(dj.FLEX_MIN_S, s))
+
+
+def length_fit(w, want_s):
+    return 1 - min(1.0, abs(w["end_s"] - w["start_s"] - want_s) / (dj.FLEX_MAX_S - dj.FLEX_MIN_S))
+
+
 class Planner:
     def __init__(self, songs, excerpt_s):
         self.songs = songs
         self.excerpt_s = excerpt_s
-        self.win = [dj.candidate_windows(s, excerpt_s, (), force_first=True, flex=True) for s in songs]
+        self.win = [dj.candidate_windows(s, play_s(s, excerpt_s), (), force_first=True, flex=True) for s in songs]
         self._base, self._wide = {}, {}
         self._level_e, self._penalty = 0.375, {}
         self.recent = []  # the songs played so far, in order (Session._plan): spaces out the international songs
@@ -88,7 +103,7 @@ class Planner:
 
     def add_song(self, i):
         """A song was appended to `songs` (and the library ranks recomputed): give it windows, drop stale caches."""
-        self.win.append(dj.candidate_windows(self.songs[i], self.excerpt_s, (), force_first=True, flex=True))
+        self.win.append(dj.candidate_windows(self.songs[i], play_s(self.songs[i], self.excerpt_s), (), force_first=True, flex=True))
         self._base.clear()
         self._wide.clear()
 
@@ -96,7 +111,7 @@ class Planner:
         """Every start position and every length of song i: where a mix can go when the best-hook windows don't fit."""
         if i not in self._wide:
             s = self.songs[i]
-            out = dj.candidate_windows(s, self.excerpt_s, (), keep=10 ** 6, spacing=1, force_first=True, flex=True)
+            out = dj.candidate_windows(s, play_s(s, self.excerpt_s), (), keep=10 ** 6, spacing=1, force_first=True, flex=True)
             self._wide[i] = out
         return self._wide[i]
 
@@ -207,6 +222,8 @@ class Planner:
             terms0, kind, why, match = bases[i]
             g = self.songs[i]["energy_pct"] if forced is not None else goal  # a request is never "off the curve"
 
+            want_s = play_s(self.songs[i], self.excerpt_s, self.votes)
+
             def best_of(windows):
                 best = None
                 for w in windows:
@@ -222,7 +239,7 @@ class Planner:
                             and w["first_db"] is not None and prev_w["last_db"] - w["first_db"] > ECHO_MAX_DROP_DB:
                         continue
                     terms = {**terms0, **dj.window_terms(self.songs[i], g, w, prev_w, swap_ok=kind == "blend"),
-                             "build": 1.0 if w["natural_start"] else 0.0}
+                             "build": 1.0 if w["natural_start"] else 0.0, "length": length_fit(w, want_s)}
                     if self.mood is not None and forced is None:  # a request is never "off the mood"
                         terms["mood_pick"] = self.picked(i)
                     score = sum(WEIGHTS[k] * v for k, v in terms.items())

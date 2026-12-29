@@ -16,7 +16,11 @@
 
 ### Changed: mixing
 - Echo-outs are no longer abrupt: the old song fades out over 12 beats and the new one rises over 8.
-- Popular songs (rated 5 of 5 for how well known they are) play for at least 90 seconds.
+- Popular songs play longer. How long is no fixed rule: Gemini scores how long a room wants each song to go on, and
+  votes move it. "Rough" now also asks whether the song before ended too soon or went on too long, and typed notes count.
+- In a blend the new singer can come in later, so the old one is not cut off at the start of the mix. Votes decide:
+  of the first 39 rated blends, 14 of 23 with a later singer were smooth, 5 of 16 with an early one.
+- One Party button. Every song on the Peak button was on Party too; Ask the DJ still takes "peak".
 
 ## v1.3.1 (2026-12-29)
 

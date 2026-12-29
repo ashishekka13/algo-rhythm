@@ -216,12 +216,14 @@ def line_starts(segs, gap_s=LINE_GAP_S):
 
 
 GATE_FADE_S = 0.04  # a voice is cut or let in over this long
+LATE_AT = 0.4       # a late hand-over lets the new singer in on the line that starts nearest this share of the overlap
 
 
-def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None):
+def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None, late=False):
     """Vocal swap timed to the words, the way a DJ rides the vocal: the outgoing voice is cut where a line has ended
     and none starts within CUT_GUARD_S (never mid-word, never into the breath before a line), and the incoming voice
     is let in at full level just before one of its lines starts, so no lyric is faded in or out.
+    late: the old singer keeps singing until the new one's line near LATE_AT, instead of stopping at the first clean cut.
     Returns (g_out, g_in, info); info says when a mid-line cut could not be avoided."""
     sa, sb = sung_segments(av, sr, ref_a), sung_segments(bv, sr, ref_b)
     dur, limit = len(av) / sr, 0.6 * len(av) / sr  # the outgoing voice must be gone by 60% of the overlap
@@ -235,8 +237,13 @@ def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None):
         k = int(limit / (h / sr))
         soft = np.convolve(db[:k], np.ones(3) / 3, "same")
         t_out = (int(np.argmin(soft[2:])) + 2) * h / sr if k > 4 else 0.0
+    # late: the line nearest LATE_AT, and the last clean cut before it, where both exist
+    late_in = [a for a in line_starts(sb) if cuts and cuts[0] <= a <= limit] if late else []
+    if late_in:
+        t = min(late_in, key=lambda a: abs(a - LATE_AT * dur))
+        t_out = max(c for c in cuts if c <= t)
     # the incoming voice starts at the first line that begins after the outgoing one has gone
-    starts = [a for a in line_starts(sb) if a >= t_out]
+    starts = [t] if late_in else [a for a in line_starts(sb) if a >= t_out]
     t_in = max(t_out, starts[0] - LEAD_S) if starts else None
     in_midline = t_in is None and any(b > t_out for a, b in sb)  # singing through, with no line start in the overlap
     t = np.arange(len(av)) / sr
@@ -318,7 +325,7 @@ def beat_steps(a_beats, b_beats):
     return 1, 1
 
 
-def transition(a, a_beats, b, b_beats, sr, kind="blend", a_voc=None, b_voc=None, overlap_beats=OVERLAP_BEATS, plan=None):
+def transition(a, a_beats, b, b_beats, sr, kind="blend", a_voc=None, b_voc=None, overlap_beats=OVERLAP_BEATS, plan=None, late=False):
     """Join excerpt `a` into excerpt `b` with a "blend" (the plan) or an "echo" out.
 
     `a_beats` / `b_beats` are beat boundaries in seconds from each excerpt's
@@ -370,7 +377,7 @@ def transition(a, a_beats, b, b_beats, sr, kind="blend", a_voc=None, b_voc=None,
         info["grid_slip_ms"] = _timed_slip(a_w, b_w, slots, sr)
     if a_voc is not None and b_voc is not None:
         av_w, bv_w = warped["av"], shift(warped["bv"], nudge)
-        g_out, g_in, lines = line_swap_gains(av_w, bv_w, sr, ref_a=vocal_ref_db(a_voc, sr), ref_b=vocal_ref_db(b_voc, sr))
+        g_out, g_in, lines = line_swap_gains(av_w, bv_w, sr, ref_a=vocal_ref_db(a_voc, sr), ref_b=vocal_ref_db(b_voc, sr), late=late)
         info.update(vocal_swap=True, **lines,
                     vocal_overlap_s=vocal_overlap_s(av_w, bv_w, g_out, g_in, sr, follow=False),
                     vocal_overlap_s_without=vocal_overlap_s(av_w, bv_w, np.ones(len(av_w)), np.ones(len(av_w)), sr))

@@ -113,7 +113,7 @@ def main(library="test_library"):
                 first = json.loads(await asyncio.wait_for(ws.recv(), 10))["state"]
                 level0 = first["level"]
                 t0 = time.time()
-                await asyncio.to_thread(lambda: s.post(f"{A}/api/p/{code}/vibe", json={"vibe": "peak"}, headers=H).raise_for_status())
+                await asyncio.to_thread(lambda: s.post(f"{A}/api/p/{code}/vibe", json={"vibe": "party"}, headers=H).raise_for_status())
                 while True:
                     m = json.loads(await asyncio.wait_for(ws.recv(), 5))
                     if m.get("type") == "state" and m["state"]["level"] != level0:

@@ -81,7 +81,7 @@ def main(library="test_library"):
         assert why(A).status_code == 400, "A called it smooth"
         for bad in ({"reasons": ["loud"]}, {"reasons": "songs"}, {"position": "2"}, {"note": 5}):
             assert why(B, **bad).status_code == 400, bad
-        real_ask, mixlearn.note_reasons = mixlearn.note_reasons, lambda note: ["long"]
+        real_ask, mixlearn.note_reasons = mixlearn.note_reasons, lambda note, songs: ["long"] if all(songs) else []
         try:
             assert why(B, note="  bahut   lamba tha ").status_code == 200
         finally:

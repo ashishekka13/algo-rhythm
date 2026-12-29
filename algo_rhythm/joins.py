@@ -143,12 +143,13 @@ class Join:
 
 
 def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda limit: [], say=lambda msg: None,
-                overlap_beats=transition.OVERLAP_BEATS, avoid=()):
+                overlap_beats=transition.OVERLAP_BEATS, avoid=(), late=False):
     """Render the transition from excerpt `a` (playing from sample `skip`; its planner entry `entry`) into nxt_entry,
     measuring it. If a blend has a hole, a bump or two voices, audition other parts of the song (alternatives(limit)
     gives other windows, best first); only if none works, fall back to an echo-out. nxt_entry's window and
     transition_in are updated to what was used. overlap_beats: how long a blend lasts; avoid: start times of parts of
-    the song that went rough here before, tried only when nothing else is left (mixlearn). Returns a Join."""
+    the song that went rough here before, tried only when nothing else is left; late: the new singer comes
+    in later in a blend (mixlearn). Returns a Join."""
     seg, beats, seg_voc = a.audio, a.beats, a.voc
     song = songs[nxt_entry["song"]]
     original = nxt_entry["window"]
@@ -189,8 +190,8 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
             plan = {}
             with timing.count("blend_try"):
                 before, overlap, nxt_skip, info = transition.transition(seg, beats, nx.audio, nx.beats, SR, "blend",
-                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan)
-            info["overlap_beats"] = overlap_beats
+                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan, late=late)
+            info.update(overlap_beats=overlap_beats, handover="late" if late else "early")
             if plan.get("kind") != "blend":  # the incoming excerpt is too short to hold the overlap at this tempo ratio
                 return "short", None
             if info.get("vocal_swap"):

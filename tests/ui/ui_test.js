@@ -74,7 +74,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   let o = await load(() => base);
   check("normal: shows the playing song title and film", o.now === "Behti Hawa Sa Tha Woh" && o.sub === "3 Idiots", [o.now, o.sub]);
   check("normal: info line uses energy word (not 0%)", /energy low/.test(o.info), o.info);
-  check("normal: 6 vibe buttons, none lit when the level+mood pair is not a vibe", o.levels.join() === "chill,sad,romantic,groove,party,peak", o.levels);
+  check("normal: 5 vibe buttons, none lit when the level+mood pair is not a vibe", o.levels.join() === "chill,sad,romantic,groove,party", o.levels);
   check("normal: energy theme class and --beat from the BPM", /\be-low\b/.test(o.htmlClass) && o.beat === "0.619s" && !/loading/.test(o.htmlClass), [o.htmlClass, o.beat]);
   // this page never started its audio (as after a reload mid-party): the main button offers to play here, not Pause
   check("normal: on a host page that is not playing yet, the button says Play here", o.transport === "Play here", o.transport);
@@ -93,7 +93,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   check("mixing: echo-out labelled honestly", /Echo-out now/.test(o.blend) && /Echoing out of A into B/.test(o.status), [o.blend, o.status]);
 
   o = await load(() => ({...base, status: "idle", now: null, next: [], position_s: 0, length_s: 0, history: [], log: []}));
-  check("idle: Play button, Warming up, buttons still there", o.transport === "Play" && o.now === "Warming up…" && o.levels.length === 6, o);
+  check("idle: Play button, Warming up, buttons still there", o.transport === "Play" && o.now === "Warming up…" && o.levels.length === 5, o);
   check("idle: status line tells you what to do", /press Play/.test(o.status), o.status);
   check("idle: queue explains itself", /after you press Play/.test(o.next.join()), o.next);
 
@@ -104,21 +104,21 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   const old = {...base}; delete old.api; delete old.history;
   o = await load(() => old);
   check("old server: asks for a reload instead of half-drawing", o.stale, o);
-  check("old server: vibe buttons still drawn", o.levels.length === 6, o.levels);
+  check("old server: vibe buttons still drawn", o.levels.length === 5, o.levels);
   check("old server: does NOT claim the connection was lost", o.conn === "", o.conn);
 
   // a missing field must not blank the other sections
   const partial = {...base}; delete partial.history;
   o = await load(() => partial);
-  check("missing field: other sections still draw", o.now === "Behti Hawa Sa Tha Woh" && o.next.length === 2 && o.levels.length === 6, o);
+  check("missing field: other sections still draw", o.now === "Behti Hawa Sa Tha Woh" && o.next.length === 2 && o.levels.length === 5, o);
   check("missing field: tells the user which part broke", /Display problem/.test(o.err), o.err);
 
   o = await load(() => base, {failState: true});
-  check("network down: says reconnecting, buttons still there", /Cannot reach.*Reconnecting/.test(o.conn) && o.levels.length === 6, o);
+  check("network down: says reconnecting, buttons still there", /Cannot reach.*Reconnecting/.test(o.conn) && o.levels.length === 5, o);
 
   // guest and presenter: render from a fake /state, read-only parts only, never send the goodbye beacon
   o = await load(() => ({...base, level: "high", mood: "party", vibe: "party"}));
-  check("vibe: 'party' lit, holding line names it with its energy", o.levels.join() === "chill,sad,romantic,groove,party*,peak"
+  check("vibe: 'party' lit, holding line names it with its energy", o.levels.join() === "chill,sad,romantic,groove,party*"
     && /Holding party \(high energy\)/.test(o.holding), [o.levels, o.holding]);
   o = await load(() => ({...base, status: "idle", now: null, next: [], level: "medium", mood: "auto", vibe: null}));
   check("idle, no vibe: says so", /No vibe picked yet/.test(o.holding), o.holding);
@@ -127,10 +127,10 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     const {dom, D} = open("/", async url => url === "/songs" ? {ok: true, json: async () => []}
       : url === "/vibe" ? new Promise(r => { answer = r; }) : {ok: true, json: async () => idle});
     await wait(300);
-    const b = D.querySelector('.lvl[data-v="peak"]');
+    const b = D.querySelector('.lvl[data-v="party"]');
     check("Start over is hidden while idle", D.getElementById("restart").classList.contains("reserve"));
     b.click(); await wait(20);
-    check("vibe tap: busy until the server answers", b.getAttribute("aria-busy") === "true" && /Switching to peak/.test(D.getElementById("holding").textContent), D.getElementById("holding").textContent);
+    check("vibe tap: busy until the server answers", b.getAttribute("aria-busy") === "true" && /Switching to party/.test(D.getElementById("holding").textContent), D.getElementById("holding").textContent);
     answer({ok: false, json: async () => { throw new SyntaxError("not JSON"); }}); await wait(20);
     check("vibe tap: a server crash is not called a lost connection, and the button is free again", b.getAttribute("aria-busy") === "false"
       && /hit a problem/.test(D.getElementById("err").textContent), D.getElementById("err").textContent);
@@ -184,8 +184,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     byText("Smooth").click(); await wait(50);
     check("guest feedback: Smooth asks nothing more", why().hidden && fposts[2].target === "transition" && fposts[2].value === "up", fposts[2]);
     byText("Rough").click(); await wait(50);
-    check("guest feedback: Rough asks what felt off, about the songs and the mix", !why().hidden && why().querySelectorAll("fieldset").length === 2
-      && why().querySelectorAll("fieldset button").length === 6 && !!why().querySelector("input"), why().textContent);
+    check("guest feedback: Rough asks what felt off, about the songs, the mix and the song before", !why().hidden && why().querySelectorAll("fieldset").length === 3
+      && why().querySelectorAll("fieldset button").length === 8 && !!why().querySelector("input"), why().textContent);
     st = {...fbState, feedback: {song: {position: 5, up: 0, down: 0}, mix: {position: 5, open: false}}};
     await wait(1200);
     check("guest feedback: the question stays while they answer, after the mix can no longer be rated", !why().hidden && D2.getElementById("fbmix").hidden);
@@ -429,8 +429,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
   lv[0].focus();
   lv[0].dispatchEvent(new dom.window.KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
   check("vibes: arrow key moves focus to the next vibe without posting", D.activeElement === lv[1] && posts.length === 0, posts);
-  lv[5].click(); await wait(50);
-  check("vibes: tapping peak posts /vibe peak", posts.length === 1 && posts[0].url === "/vibe" && posts[0].vibe === "peak", posts);
+  lv[4].click(); await wait(50);
+  check("vibes: tapping party posts /vibe party", posts.length === 1 && posts[0].url === "/vibe" && posts[0].vibe === "party", posts);
   check("host: 'Jump to the mix', no Kaleidoscope, no 'Plays on this device'", D.getElementById("skip").textContent === "Jump to the mix" && !D.getElementById("kaleido")
     && !D.getElementById("where") && /guests?$/.test(D.getElementById("guestcount").textContent), D.getElementById("guestcount").textContent);
   posts.length = 0;

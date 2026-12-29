@@ -135,24 +135,6 @@ function fxDraw(S, a) {
   }
 }
 
-// ---- the singer: ribbons of light that open while someone sings and settle when the voice stops
-function voiceDraw(S, cols, a) {
-  if (S.voice < .02) return;
-  const c = S.c, N = 40, x0 = S.w * .16, x1 = S.w * .8;                // clear of the party code on the right
-  const fade = col => { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.25, `rgba(${col},1)`); g.addColorStop(.75, `rgba(${col},1)`); g.addColorStop(1, `rgba(${col},0)`); return g; };
-  for (let k = 0; k < 3; k++) {
-    const amp = (36 + 26 * k) * S.u * S.voice * (1 + .35 * S.beatEnv), y0 = S.h * (.34 + .03 * k), col = cols[k % cols.length];
-    c.beginPath();
-    for (let i = 0; i <= N; i++) {
-      const x = i / N, y = y0 + Math.sin(Math.PI * x) * amp * (Math.sin(x * (7 + 2 * k) - S.t * (1.5 + .3 * k)) + .5 * Math.sin(x * 15 + S.t * 2.1 + k));
-      if (i) c.lineTo(x0 + (x1 - x0) * x, y); else c.moveTo(x0, y);
-    }
-    c.strokeStyle = fade(col);
-    c.lineWidth = 16 * S.u; c.globalAlpha = clamp(.09 * S.voice * a); c.stroke();
-    c.strokeStyle = fade(white(col, .4));
-    c.lineWidth = 2.4 * S.u; c.globalAlpha = clamp(.55 * S.voice * a); c.stroke();
-  }
-}
 // ---- stage lights over the livelier worlds: they swing slowly, brighten on the beat and cross over on each downbeat
 function beamsDraw(S, cols, a) {
   const c = S.c, n = S.q > .7 ? 4 : 2, L = S.h * 1.25, al = (.34 + .3 * S.beatEnv + .25 * S.climax) * a;
@@ -807,7 +789,6 @@ function garden(canvas, big, touch) {
     if (big) {                                                        // the big screen's own light: behind small text it would only distract
       const w = nxt && nxt.p > .5 ? nxt.w : cur, cols = [0, 1, 2, 3].map(i => w.col(i));
       if (["flowers", "holi"].includes(w.name) || ["party", "peak"].includes(g.mood)) beamsDraw(S, cols, S.bright);
-      voiceDraw(S, cols, S.bright);
     }
     fxDraw(S, S.bright);
   }

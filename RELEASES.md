@@ -14,10 +14,18 @@
 
 ## Unreleased
 
+## v1.3 (2026-12-29)
+
+### Cassette + Orbit
+- New parties open with a beat-synced cassette on the big screen. Hosts can choose Live Reels, Orbit or the existing visuals.
+- The host and guest pages use a black theme. The low-power host and guests skip the visual renderer and song image loads.
+- Guest requests can include a short, opt-in memory. The host can approve or hide it. Only approved notes appear
+  during the requested play. The cassette distinguishes guest, host and DJ picks.
+
 ### New: the big screen follows the song itself
 - The visuals now move on the song's real beats, through the blends too. Until now the page only guessed them from the
   BPM. `algo_rhythm/pulse.py` reads the planned timeline and sends the next 12 s with each state; the mix is untouched.
-- Ribbons of light open while someone sings, stage lights swing on the downbeat in the livelier worlds, and light
+- The lights glow brighter while someone sings, stage lights swing on the downbeat in the livelier worlds, and light
   gathers toward the centre in the 8 s before a new song takes over.
 - The song's artwork is clearly visible behind the text.
 - When a requested song starts, the guest's name fills the screen for five seconds, then stays as the small tag.

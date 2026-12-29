@@ -36,6 +36,8 @@ def main(library="test_library"):
         r = c.get(path)
         assert r.status_code == 200 and b"<html" in r.content.lower() and r.headers["cache-control"] == "no-store", path
     assert b"function garden" in c.get("/static/visuals.js").content
+    assert b"function cassetteDisplay" in c.get("/static/cassette.js").content
+    assert c.get("/static/wordmark.png").headers["content-type"] == "image/png"
     assert c.get("/static/nope.js").status_code == 404
     songs = c.get("/api/songs").json()
     assert len(songs) == c.get("/health").json()["songs"] >= 8
@@ -123,7 +125,17 @@ def main(library="test_library"):
 
     # a guest's request; when it fits the song on air it may take the locked next song's place
     target = next(x["file"] for x in songs if x["file"] not in {i["file"] for i in items})
-    s = c.post(f"/api/p/{code}/request", json={"file": target, "name": "Priya"}).json()
+    note = "Our first road trip"
+    s = c.post(f"/api/p/{code}/request", json={"file": target, "name": "Priya",
+                                                "memory": note, "share_memory": True}).json()
+    assert "memories" not in s and note not in str(s)
+    host_state = c.get(f"/api/p/{code}/state", headers=H).json()
+    memory, = host_state["memories"]
+    assert memory["text"] == note and not memory["approved"]
+    decision = {"id": memory["id"], "approved": True}
+    assert c.post(f"/api/p/{code}/memory", json=decision).status_code == 403
+    assert c.post(f"/api/p/{code}/memory", json=decision, headers=H).json()["memories"][0]["approved"]
+    assert note not in c.get(f"/api/p/{code}/state").text
     assert s["requests"] or any(e.get("request") for e in s["next"]), (s["requests"], s["next"])
     assert c.post(f"/api/p/{code}/request", json={"file": "not/a/song.mp3"}).status_code == 400
     c.post(f"/api/p/{code}/sync", json={"playhead": t, "status": "playing"}, headers=H)  # a slow machine used up the time a swap needs
@@ -140,6 +152,8 @@ def main(library="test_library"):
     new_last = s["engine"]["items"][-1]
     assert s["advance"]["status"] == "ready" and new_last["rid"] != old_rid and new_last["file"] == target, (s["advance"], new_last["file"])
     assert not s["engine"]["swap_pending"] and target not in [x for x in s["requests"]]
+    assert s["next"][0]["by"] == "Priya" and "memory" not in s["next"][0]
+    assert note not in str(s["engine"])
     print("request moved up:", s["next"][0]["name"], "replaces the locked next song")
 
     # guests: votes (song only, rate limited), reactions, talk without host powers
@@ -188,6 +202,9 @@ def main(library="test_library"):
     assert s["status"] == "idle" and s["engine"]["epoch"] == 1 and not s["engine"]["items"], s["engine"]
     # the host shows or hides the join QR on the big screen; guests cannot
     assert c.get(f"/api/p/{code}/state").json()["screen"]["qr"] is True
+    for on in (True, False):
+        screen = c.post(f"/api/p/{code}/screen", json={"solo": on, "still": on}, headers=H).json()["screen"]
+        assert screen.get("solo", False) is on and screen.get("still", False) is on and screen["qr"]
     assert c.post(f"/api/p/{code}/screen", json={"qr": False}).status_code == 403
     assert c.post(f"/api/p/{code}/screen", json={"qr": "no"}, headers=H).status_code == 400
     assert c.post(f"/api/p/{code}/screen", json={"qr": False}, headers=H).json()["screen"]["qr"] is False

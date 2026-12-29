@@ -666,6 +666,84 @@
     *, *::before, *::after { animation:none !important; transition-property:color, background-color, border-color, opacity, --acc, --acc-2, --tint !important; }
     button:active { transform:none; }
   }
+  /* Black shells, fixed brand colours. Mood controls motion and the two inks on TV. */
+  body:is(.v-admin,.v-guest,.v-presenter) {
+    --glass:#09090b; --line:#252529; --ink:#f6f8fe; --acc:#68d1bf; --acc-2:#d86f99;
+    background:#000; min-height:100vh;
+  }
+  .wordmark img { width:158px; max-width:100%; height:auto; display:block; }
+  .p-tl .wordmark img { width:clamp(112px,16vw,322px); }
+  @media(max-width:540px) { header.top .wordmark img { width:30vw; } }
+  html.lowpower :is(.songart,.art) { display:none; }
+  #levels .lvl { --c:#68d1bf; }
+  #levels :is([data-v="sad"],[data-v="romantic"],[data-v="peak"]) { --c:#e48eae; }
+  #levels .ico { width:26px; height:26px; }
+  #v-admin .by, #v-guest .by { color:#f2abc6; background:#26161e; }
+  #reactionCounts { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px; font:14px var(--mono); }
+  #reactionCounts span { white-space:nowrap; }
+  #reacts button, #reactionCounts span { font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif; }
+  .memoryForm { margin:8px 0 12px; }
+  .memoryForm summary { cursor:pointer; color:var(--acc); padding:8px 0; }
+  .memoryForm label { display:flex; align-items:center; gap:8px; margin-top:8px; color:var(--ink-2); }
+  #shareMemory { width:20px; height:20px; min-height:0; flex:none; accent-color:var(--acc); }
+  #reviews article { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line); }
+  #reviews article div { flex:1; overflow-wrap:anywhere; }
+  #reviews q { display:block; font-size:18px; }
+
+  #v-presenter.deck-mode { background:#000; }
+  .deck-mode :is(#garden,.veil,.songart,#nowby,#shout) { display:none; }
+  #deck { position:absolute; width:min(100vw,177.78vh); aspect-ratio:16/9; top:50%; left:50%; transform:translate(-50%,-50%); }
+  #tapeBox { position:absolute; top:23%; left:48%; width:46%; --paper:#121215; --stripe:#050506; --second:#68d1bf;
+    box-shadow:0 .7vw 1.8vw #000b; border-radius:1.7vw; transform:rotate(-9deg); }
+  .fusion #tapeBox { left:51.9%; top:28.6%; width:37.6%; }
+  #tapeBox svg { display:block; width:100%; }
+  #tapeBox .reel { transform-box:fill-box; transform-origin:center; }
+  #note { fill:#f6f8fe; }
+  #tape { fill:#68d1bf; }
+  #trackNo { fill:#f2abc6; }
+  #deckSession, #still { position:absolute; top:4vh; z-index:2; }
+  #deckSession { right:4vw; color:#68d1bf; text-transform:uppercase; font:600 clamp(14px,1.5vw,38px) var(--mono); letter-spacing:.12em; }
+  #still { left:50%; transform:translateX(-50%); }
+  body.idle #still:not(:focus) { opacity:0; }
+  #v-presenter.deck-mode .p-bl { width:41vw; top:46%; bottom:auto; transform:translateY(-50%); text-align:left; }
+  #v-presenter.deck-mode .title { font:italic 700 min(var(--title-size,8vw),14vh)/.99 Georgia,serif;
+    letter-spacing:-.055em; overflow-wrap:anywhere; padding:.08em .08em .13em 0; -webkit-line-clamp:3; text-wrap:balance; }
+  #v-presenter.deck-mode #nowlabel { display:block; font:700 clamp(14px,1.5vw,38px) var(--mono);
+    text-transform:uppercase; color:#68d1bf; letter-spacing:.1em; overflow-wrap:anywhere; }
+  #v-presenter.deck-mode .sub { font-size:clamp(16px,2.2vw,56px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .deck-mode #nowinfo, body.v-presenter:has(.deck-mode) .ambience { display:none; }
+  #deckTempo { position:absolute; right:6%; bottom:14%; font:600 max(14px,1.15vw) var(--mono); color:var(--acc); }
+  .deck-mode #deck { transition:opacity .5s ease; }
+  .deck-mode.has-trivia .p-tr { visibility:hidden; }
+  @media(prefers-reduced-motion:reduce) { .deck-mode #deck { transition:none; } }
+  .deck-mode .track { max-width:26vw; }
+  .deck-mode .p-tr { top:auto; bottom:3vh; right:auto; left:4vw; text-align:left; }
+  .deck-mode .join { display:grid; grid-template-columns:auto 1fr; align-items:center; margin:0; column-gap:1.4vw; }
+  .deck-mode .join .qr { grid-area:1/1/4/2; width:min(11vw,18vh); margin:0; }
+  .deck-mode .join :is(.label,.site,.code) { margin:0; }
+  .deck-mode .join .site { font-size:1.1vw; }
+  .deck-mode.has-sides .p-tr { bottom:12vh; }
+  .deck-mode.has-sides .join .qr { width:12vh; }
+  #v-presenter.deck-mode:not(.blending) #upnext { display:none; }
+  .deck-mode.blending #deck { opacity:.48; }
+  .deck-mode.blending .p-br { right:6vw; bottom:35%; }
+  #deckMemory { position:absolute; top:50%; left:51%; width:43%; transform:translateY(-50%); color:#f6f8fe;
+    overflow-wrap:anywhere; text-wrap:balance; font:italic 700 3.6vw/1.12 Georgia,serif; }
+  .deck-mode:is(.with-memory,.has-trivia) #deck { opacity:.12; }
+  .deck-mode.has-trivia :is(.p-bl,.p-br) { visibility:hidden; }
+  @media(min-width:901px) {
+    .deck-mode.has-board #deck { transform:translate(-58%,-50%) scale(.59); }
+    #v-presenter.deck-mode.has-board .p-bl { width:35vw; }
+    #v-presenter.deck-mode.has-board .title { font-size:min(var(--title-size,8vw),11vh); }
+  }
+  @media(min-width:901px) { .deck-mode.has-board :is(#deckMemory,.p-br) { left:40%; width:30%; font-size:2.6vw; } }
+  @media(max-aspect-ratio:1/1) {
+    .deck-mode #deck { top:29%; transform:translate(-68%,-50%); }
+    #v-presenter.deck-mode .p-bl { width:90vw; top:61%; }
+    .deck-mode .join .qr { width:20vw; }
+    .deck-mode .join .site { font-size:2.6vw; }
+    .deck-mode #deckMemory { top:29%; left:16%; width:68%; font-size:6vw; }
+  }
 </style>
 </head>
 <body>
@@ -867,7 +945,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
 <template id="t-admin">
 <div id="v-admin" class="shell">
   <header class="top">
-    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
+    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
     <nav class="tabs" aria-label="Views">
       <a href="host" aria-current="page" data-to="host">Host</a><a href="." target="_blank" rel="noopener" data-to="guest">Guest</a><a href="screen" target="_blank" rel="noopener" data-to="screen">Big screen</a>
     </nav>
@@ -913,6 +991,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
           <h2 id="h-energy">Vibe <small>taller bar, more energy</small></h2>
           <div class="levels" id="levels" role="group" aria-label="Vibe: energy and mood"></div>
           <div id="holding"></div>
+          <div id="reactionCounts" role="group" aria-label="Live reactions since you joined this song"></div>
         </section>
         <section class="glass" aria-labelledby="h-set">
           <h2 id="h-set">Party features</h2>
@@ -920,11 +999,14 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
             <button type="button" class="feat" id="triviaswitch" role="switch" aria-checked="false"><b>Song trivia</b><small>Guests answer on their phones for coins</small></button>
             <button type="button" class="feat" id="boardswitch" role="switch" aria-checked="false"><b>Leaderboard</b><small>Trivia scores on the big screen</small></button>
             <button type="button" class="feat" id="qrswitch" role="switch" aria-checked="true"><b>Join QR code</b><small>On the big screen, for new guests</small></button>
+            <button type="button" class="feat" id="soloswitch" role="switch" aria-checked="false"><b>Solo TV</b><small>Hide guest activity on TV. Phones stay connected.</small></button>
+            <button type="button" class="feat" id="stillswitch" role="switch" aria-checked="false"><b>Still TV</b><small>Pause cassette and orbit motion</small></button>
             <button type="button" class="feat" id="lowpower" role="switch" aria-checked="true"><b>Low power</b><small>No visuals on this screen, smoother music</small></button>
           </div>
           <div class="visrow">
             <label class="label" for="vis">Visuals</label>
             <select id="vis">
+              <option value="cassette">Cassette + Orbit</option><option value="reels">Live Reels</option><option value="orbit">Orbit</option>
               <option value="auto">Auto (follows the song)</option><option value="koi">Koi</option><option value="lanterns">Lanterns</option>
               <option value="flowers">Flowers</option><option value="holi">Holi</option>
             </select>
@@ -994,6 +1076,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
       </section>
     </div>
 
+    <section class="glass row" id="memories" aria-labelledby="h-memory" hidden>
+      <h2 id="h-memory">Guest memories</h2>
+      <p class="hint">Approved notes are public while the request plays. Choose a cassette or orbit visual to show them on TV.</p>
+      <div id="reviews"></div>
+    </section>
     <section class="row" aria-labelledby="h-journey">
       <h2 id="h-journey">Coming up</h2>
       <div class="journey" id="journey"></div>
@@ -1047,7 +1134,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <p class="hint" id="cardmsg" role="status"></p>
   </dialog>
   <header class="top">
-    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
+    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
     <span class="grow"></span>
     <button type="button" class="chip" id="hname" title="Change your name" hidden></button>
     <span class="chip coinchip" id="hcoins" title="Your trivia coins in this party" hidden><svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#f5b942"/><circle cx="10" cy="10" r="6.2" fill="none" stroke="#b9781a" stroke-width="1.6"/></svg><b id="hcoinsn">0</b><span class="sr"> coins</span></span>
@@ -1100,6 +1187,11 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
     <div class="gcol">
     <section class="glass" id="way-request" aria-labelledby="h-req">
       <h2 id="h-req">Request a song</h2>
+      <details class="memoryForm">
+        <summary>Add a memory (optional)</summary>
+        <input id="memory" type="text" maxlength="60" aria-label="Memory for this song" placeholder="That last ride home after college…" autocomplete="off">
+        <label><input id="shareMemory" type="checkbox" autocomplete="off">Send with my next request. The host can approve it for everyone to see while the song plays.</label>
+      </details>
       <label class="sr" for="q">Search songs</label>
       <input id="q" type="search" placeholder="Type a song name" autocomplete="off">
       <ul id="results"></ul>
@@ -1138,11 +1230,45 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
 
 <template id="t-presenter">
 <div id="v-presenter">
+  <div id="deck" aria-hidden="true" hidden>
+    <span id="deckTempo"></span>
+    <canvas id="lights" width="1280" height="720"></canvas>
+    <div id="tapeBox"><svg viewBox="0 0 680 430" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="shell" x2=".25" y2="1"><stop stop-color="#3b3b41"/><stop offset=".38" stop-color="#111114"/><stop offset="1" stop-color="#030304"/></linearGradient>
+<pattern id="ridges" width="5" height="5" patternUnits="userSpaceOnUse"><path stroke="#fff" opacity=".12" d="M0 0v5"/></pattern>
+<g id="screw"><circle r="8" fill="#100e0d"/><circle r="6" fill="#9c8f7c"/><path d="M-4 0H4M0 -4V4" stroke="#302f30" stroke-width="2"/></g>
+<g id="wheel"><circle r="46" fill="#09090b"/><circle r="43" fill="#d86f99"/><circle r="39" fill="none" stroke="#55223b" stroke-width="1.8"/><circle r="35" fill="none" stroke="#55223b" stroke-width="1.5"/><circle cy="-39" r="3.2" fill="#f6f8fe"/><circle r="32" fill="#151216"/><path stroke="#68d1bf" stroke-width="10" stroke-dasharray="9 20.32" d="M0 -28a28 28 0 1 0 .01 0"/></g>
+</defs>
+<rect x="2" y="2" width="676" height="426" rx="27" fill="url(#shell)" stroke="#65656d" stroke-width="3"/>
+<rect x="12" y="12" width="656" height="403" rx="18" fill="url(#ridges)"/>
+<rect x="34" y="33" width="612" height="293" rx="19" fill="var(--paper)" stroke="#55555c" stroke-width="2"/>
+<path fill="var(--stripe)" d="M34 130H646V244H34z"/><path fill="var(--second)" d="M34 253H646V259H34z"/>
+<path fill="#d86f99" d="M34 263H646V267H34z"/>
+<rect x="57" y="53" width="59" height="58" rx="6" fill="#d86f99"/>
+<text x="87" y="97" font-size="45" fill="var(--paper)" font-weight="bold" text-anchor="middle">A</text>
+<path stroke="#484850" stroke-width="2" d="M136 103H615"/>
+<text id="note" x="142" y="94" fill="#251b21" font-family="Georgia" font-size="44" font-weight="bold" font-style="italic"></text>
+<rect x="115" y="137" width="450" height="121" rx="59" fill="#151316" stroke="#404047" stroke-width="4"/>
+<rect x="244" y="161" width="192" height="74" rx="10" fill="#636a70"/>
+<path fill="#232032" d="M244 167h57q12 28 0 62h-57zM436 167h-30q-9 28 0 62h30z"/>
+<path d="M256 173H426" stroke="#fff2da" stroke-dasharray="2 8" stroke-width="9"/>
+<g transform="translate(181 198)"><use class="reel" href="#wheel"/></g><g transform="translate(499 198)"><use class="reel" href="#wheel"/></g>
+<g font-size="22" font-family="monospace" font-weight="bold" fill="#292126" letter-spacing="2">
+<text x="60" y="307" id="tape"></text><text id="trackNo" x="620" y="307" text-anchor="end"></text></g>
+<path d="M100 427l24-76h432l24 76Z" stroke="#39393e" fill="#101012" stroke-width="3"/>
+<g fill="#09090a" stroke="#494041" stroke-width="3"><circle cx="165" cy="399" r="15"/><circle cx="515" cy="399" r="15"/><rect x="221" y="376" width="24" height="26" rx="5"/><rect x="435" y="376" width="24" height="26" rx="5"/></g>
+<use href="#screw" x="23" y="23"/><use href="#screw" x="657" y="23"/><use href="#screw" x="23" y="404"/><use href="#screw" x="657" y="404"/><use href="#screw" x="340" y="340"/>
+</svg></div>
+  </div>
+  <div id="deckSession" hidden></div>
+  <div id="deckMemory" hidden></div>
+  <button type="button" class="btn" id="still" aria-pressed="false" hidden>Still</button>
   <div class="songart" aria-hidden="true" hidden><img alt=""><img alt=""></div>
   <canvas id="garden" role="img" aria-label="Light garden: decorative visual that moves with the music."></canvas>
   <div class="veil"></div>
   <div class="p-tl">
-    <div class="wordmark"><span class="lw" role="img" aria-label="algo-rhythm"><span aria-hidden="true">alg</span><svg class="lo" aria-hidden="true"><use href="#ar-rec"/></svg><svg class="lb" aria-hidden="true"><use href="#ar-beat"/></svg><span aria-hidden="true">rhythm</span></span></div>
+    <div class="wordmark"><img src="/static/wordmark.png" width="322" height="80" alt="algo-rhythm"></div>
   </div>
   <div class="p-tr">
     <div class="join" id="join" hidden><div class="label">Scan to request a song</div><img class="qr" id="joinqr" alt="QR code: scan to join the party and request a song"><div class="site">or open <b id="joinsite"></b> and type</div><div class="code" id="joincodeshow"></div></div>
@@ -1182,6 +1308,7 @@ window.introOn = () => !navigator.webdriver || /[?&]intro=1/.test(location.searc
 
 <script src="/static/visuals.js"></script>
 <script src="/static/player.js"></script>
+<script src="/static/cassette.js"></script>
 <script>
 const API = 3;                                   // must match the server; if not, the page asks for a reload
 const SIDES = ["Ladkewale", "Ladkiwale"];         // a wedding's two sides; the host can rename them
@@ -1237,11 +1364,13 @@ const artBg = p => `linear-gradient(135deg, rgb(${p[0]}), rgb(${p[1]}) 55%, rgb(
 const lowPowerPref = () => { try { return localStorage.getItem("algo-lowpower") !== "false"; } catch (e) { return true; } };
 // guests' phones always: the visuals are the big screen's job, and on a phone they made the page jittery
 if ((VIEW === "admin" && lowPowerPref()) || VIEW === "guest") document.documentElement.classList.add("lowpower");
-const G = $("garden") ? garden($("garden"), VIEW === "presenter", VIEW !== "presenter") : {set() {}, run() {}};
-if (document.documentElement.classList.contains("lowpower")) G.run(false);
+// Lazily mount only the selected renderer. Guest and low-power host never allocate a canvas context.
+let G = null, deck = null;
+const deckWorld = world => ["cassette", "orbit", "reels"].includes(world);
+const validWorld = world => world === "auto" || deckWorld(world) || Object.hasOwn(WORLD_LEVEL, world);
 function setLowPower(on) {
   document.documentElement.classList.toggle("lowpower", on);
-  G.run(!on);
+  if (last) drawVisual(last);
   ifEl("lowpower", b => { b.setAttribute("aria-checked", String(on)); });
   try { localStorage.setItem("algo-lowpower", String(on)); } catch (e) {}
 }
@@ -1256,7 +1385,7 @@ function artLoad(url) {
   a = {ok: null, pal: null}; arts.set(url, a);
   if (arts.size > 8) arts.delete(arts.keys().next().value);   // only the current and nearby songs matter
   const im = new Image();
-  im.onload = () => { a.ok = true; a.im = im; a.pal = artPalette(im); if (last) show(last); };
+  im.onload = () => { a.ok = true; a.im = im; a.pal = artPalette(im); if (last) drawVisual(last); };
   im.onerror = () => { a.ok = false; };
   im.src = url;
   return a;
@@ -1317,7 +1446,7 @@ function visPrefs() {                                 // until the server answer
   if (VIEW === "guest") return {world: "auto", kaleido: false};
   const st = store("algo-visuals") || {}, q = new URLSearchParams(location.search), url = VIEW === "presenter";
   const world = (url && q.get("world")) || st.world || "auto";
-  return {world: world in WORLD_LEVEL ? world : "auto", kaleido: url && q.has("kaleido") ? q.get("kaleido") === "1" : !!st.kaleido};
+  return {world: validWorld(world) ? world : "auto", kaleido: url && q.has("kaleido") ? q.get("kaleido") === "1" : !!st.kaleido};
 }
 // On the computer that plays the music, the visuals follow its player and not the server's report of it, which arrives late
 let heard = null;                                     // {playhead, at: wall clock ms, on: playing}
@@ -1328,7 +1457,7 @@ function pulseOf(s) {
   if (!s.pulse || !heard || !heard.on || wall() - heard.at > 3000) return s.pulse || null;
   return {...s.pulse, server_s: heard.playhead + (wall() - heard.at) / 1000};
 }
-G.onbeat = strong => {                                // the art breathes on the song's own beat: transform and opacity only, so nothing is repainted
+const artBeat = strong => {                                // the art breathes on the song's own beat: transform and opacity only, so nothing is repainted
   const box = document.querySelector(".songart.moving");
   if (!box || !box.animate || VIEW !== "presenter") return;
   box.animate([{transform: `scale(${strong ? 1.02 : 1.01})`}, {transform: "none"}], {duration: 420, easing: "ease-out"});
@@ -1342,6 +1471,29 @@ function shout(name, s) {                             // big screen: "Priya aske
   b.hidden = false; clearTimeout(shoutTimer); shoutTimer = setTimeout(() => { b.hidden = true; }, 5000);
 }
 function drawVisual(s) {
+  const onTV = VIEW === "presenter", kinetic = deckWorld(vis.world);
+  if (!onTV && (VIEW !== "admin" || document.documentElement.classList.contains("lowpower"))) {
+    G?.run(false);
+    return;
+  }
+  if (kinetic) G?.run(false);
+  if (onTV && (kinetic || deck)) {
+    if (!deck) deck = cassetteDisplay();
+    deck(s, kinetic ? vis.world : null, pulseOf(s), moodOf(s));
+  }
+  if (kinetic) {
+    ifEl("garden", canvas => canvas.hidden = true);
+    document.querySelector(".songart").hidden = true;
+    return;
+  }
+  if (!$("garden")) return;
+  $("garden").hidden = false;
+  if (!G) {
+    G = garden($("garden"), onTV, !onTV);
+    G.onbeat = artBeat;
+  }
+  G.run(true);
+  drawArt(s);
   for (const e of [s.now, ...s.next]) if (e && LEVELS.includes(e.energy)) { energyOf.delete(e.name); energyOf.set(e.name, e.energy); }
   while (energyOf.size > 100) energyOf.delete(energyOf.keys().next().value);
   const lvl = LEVELS.includes(s.level) ? s.level : "medium";
@@ -1349,7 +1501,7 @@ function drawVisual(s) {
   const art = url => { const a = url && arts.get(url); return a && a.ok ? a : null; };
   const song = (name, url) => ({world: world(name), pal: (art(url) && art(url).pal) || palette(name), img: art(url) ? art(url).im : null});
   const m = s.mixing, n = s.now;
-  G.set({playing: s.status === "playing", pulse: pulseOf(s), kaleido: vis.kaleido,
+  G.set({mood: moodOf(s), energy: lvl, bpm: n && n.bpm > 0 ? n.bpm : 0, playing: s.status === "playing", pulse: pulseOf(s), kaleido: vis.kaleido,
     scene: m ? song(m.from, m.from_art) : song(n && n.name, n && n.art),
     mix: m ? {kind: m.kind, p: m.progress, ...song(m.to, m.to_art)} : null});
 }
@@ -1422,7 +1574,6 @@ function drawMood(s) {
   if (h.classList.contains("m-" + m)) return;
   h.classList.remove(...MOOD_THEMES.map(x => "m-" + x));
   h.classList.add("m-" + m);
-  G.set({mood: m});
 }
 
 let pendingVibe = null;                               // tapped, waiting for the server's answer
@@ -1430,7 +1581,6 @@ function drawLevels() {
   const L = LEVELS.includes(level) ? level : "medium";
   document.documentElement.classList.remove(...LEVELS.map(l => "e-" + l));
   document.documentElement.classList.add("e-" + L);
-  G.set({energy: L});
   ifEl("meter", m => { [...m.children].forEach((b, i) => b.className = i <= LEVELS.indexOf(L) ? "on" : ""); m.setAttribute("aria-label", `Energy level: ${L}`); });
   ifEl("meterlabel", e => e.textContent = L);
   const box = $("levels");
@@ -1493,6 +1643,11 @@ function drawTransport(s) {
 }
 
 // ---- now playing, up next, countdown
+function pickLabel(n) {
+  if (!n.request) return "DJ pick";
+  if (n.pick === "host") return "Host pick";
+  return n.by ? n.by + "’s pick" : "Guest pick";
+}
 function drawNow(s) {
   const n = s.now, [title, film] = n ? split(n.name) : [VIEW === "admin" ? "Warming up…" : "The party starts soon", ""], t = $("now");
   t.textContent = title;
@@ -1502,17 +1657,22 @@ function drawNow(s) {
   shownNow = title;
   $("nowsub").textContent = film;
   $("nowinfo").textContent = n ? meta(n) : VIEW === "guest" ? "Pick a song while the DJ gets ready." : VIEW === "presenter" ? (s.screen && s.screen.qr === false ? "The music starts soon." : "Scan the code to pick the first songs.") : "";
-  ifEl("nowlabel", l => l.hidden = !n);
+  ifEl("nowlabel", l => {
+    l.hidden = !n;
+    l.textContent = n && VIEW === "presenter" && deckWorld(vis.world)
+      ? (s.status === "paused" ? "Paused" : s.screen?.solo ? "Now playing" : pickLabel(n)) : "Now playing";
+  });
   ifEl("nowby", b => {                                // "Requested by Priya": pops in when a requested song takes over
-    const by = n && n.by ? `Requested by ${n.by}` : "";
+    const by = n && n.by ? `Requested by ${n.by}` : n && n.request ? pickLabel(n) : "";
     if (b.textContent !== by && by && b.animate && !calm()) b.animate([{transform: "scale(.6)", opacity: 0}, {transform: "scale(1.08)", opacity: 1, offset: .6}, {transform: "none"}], {duration: 700, easing: "cubic-bezier(.23,1,.32,1)"});
-    if (by && b.textContent !== by && (s.position_s || 0) < 15) shout(n.by, s);   // not when a screen opens halfway through
+    if (n?.by && !deckWorld(vis.world) && b.textContent !== by && (s.position_s || 0) < 15) shout(n.by, s);   // not when a screen opens halfway through
     b.textContent = by; b.hidden = !by;
   });
-  const a = n && arts.get(n.art), pal = (a && a.ok && a.pal) || palette(n && n.name);   // the art's own colours when it has them
-  ifEl("art", a => a.style.background = artBg(pal));
-  document.querySelectorAll(".ambience i").forEach((b, i) => b.style.backgroundColor = `rgb(${pal[i]})`);
-  G.set({bpm: n && n.bpm > 0 ? n.bpm : 0});
+  if (!deckWorld(vis.world) && !document.documentElement.classList.contains("lowpower")) {
+    const a = n && arts.get(n.art), pal = (a && a.ok && a.pal) || palette(n && n.name);
+    ifEl("art", a => a.style.background = artBg(pal));
+    document.querySelectorAll(".ambience i").forEach((b, i) => b.style.backgroundColor = `rgb(${pal[i]})`);
+  }
   if (n && n.bpm > 0) document.documentElement.style.setProperty("--beat", `${Math.max(.34, 60 / n.bpm).toFixed(3)}s`);   // at most 3 beat flashes a second
   else document.documentElement.style.removeProperty("--beat");
   const len = s.length_s || 0, pos = Math.min(s.position_s || 0, len), p = len ? pos / len : 0, bar = $("prog");
@@ -1553,9 +1713,13 @@ function drawBlend(s) {
   $("blendout").style.width = `${100 * (1 - pr)}%`; $("blendin").style.width = `${100 * pr}%`;
 }
 
+let journeyKey;
 function drawJourney(s) {
   const box = $("journey");
   if (!box) return;
+  const key = JSON.stringify([s.next, s.status]);
+  if (key === journeyKey) return;
+  journeyKey = key;
   box.replaceChildren();
   if (!s.next.length) { box.append(el("p", "empty", s.status === "idle" ? "The queue appears after you press Play." : "Planning…")); $("later").textContent = ""; return; }
   s.next.slice(0, 3).forEach((e, i) => {
@@ -1563,7 +1727,7 @@ function drawJourney(s) {
     art.style.background = artBg(palette(e.name));
     const head = el("div", "label");
     head.append(el("span", "", i === 0 ? "Next" : `Then #${i + 1}`), el("span", "", e.status === "locked" ? "ready" : "planned"));
-    if (e.request) tags.append(el("span", "tag req", e.by ? `request by ${e.by}` : "request"));
+    if (e.request) tags.append(el("span", "tag req", e.by ? `request by ${e.by}` : e.pick ? pickLabel(e) : "request"));
     if (e.kind) tags.append(el("span", "tag" + (e.kind === "echo" || e.kind === "cut" ? " echo" : ""), kindWord(e.kind)));
     if (typeof e.match === "number") tags.append(el("span", "tag", `match ${e.match.toFixed(2)}`));
     c.append(head, art, el("div", "jt", title));
@@ -1740,8 +1904,46 @@ function burst(emoji) {
   b.style.left = `${8 + Math.random() * 84}%`; b.style.setProperty("--dx", `${Math.round(Math.random() * 120 - 60)}px`);
   box.append(b); setTimeout(() => b.remove(), 2700);
 }
+let reviewKey, reactionSong;
+function drawMemories(notes = []) {
+  const key = JSON.stringify(notes);
+  if (key === reviewKey) return;
+  reviewKey = key;
+  $("memories").hidden = !notes.length;
+  $("reviews").replaceChildren(...notes.map(note => {
+    const row = el("article"), body = el("div");
+    body.append(el("span", "hint", (note.by || "Guest") + " · " + note.name), el("q", "", note.text));
+    const button = el("button", "btn", note.approved ? "Hide" : "Approve");
+    button.type = "button";
+    button.onclick = async () => {
+      button.disabled = true;
+      try { await post("/memory", {id: note.id, approved: !note.approved}); }
+      finally { button.disabled = false; }
+    };
+    row.append(body, button);
+    return row;
+  }));
+}
 function drawReactions(s) {
-  if (VIEW === "admin" || !Array.isArray(s.reactions)) return;
+  if (VIEW === "admin") {
+    // The server replays a short window. Only count new IDs observed on this play.
+    const box = $("reactionCounts"), song = s.now ? [s.now.track_number, s.now.name].join("/") : "";
+    if (reactionSong !== song) {
+      reactionSong = song;
+      box.replaceChildren(...REACTIONS.map(icon => {
+        const item = el("span", "", icon + " ");
+        item.append(el("b", "", "0"));
+        return item;
+      }));
+    }
+    for (const r of s.reactions || []) {
+      const item = box.children[REACTIONS.indexOf(r.emoji)];
+      if (item && seenReact !== null && r.id > seenReact) item.lastChild.textContent = Number(item.lastChild.textContent) + 1;
+    }
+    seenReact = (s.reactions || []).reduce((m, r) => Math.max(m, r.id), seenReact || 0);
+    return;
+  }
+  if (!Array.isArray(s.reactions)) return;
   const top = s.reactions.reduce((m, r) => Math.max(m, r.id), seenReact || 0);
   if (seenReact !== null) s.reactions.filter(r => r.id > seenReact).slice(-12).forEach((r, i) => setTimeout(() => burst(r.emoji), i * 120));
   seenReact = top;                                    // the first reading only sets the mark: no flood of old ones on load
@@ -1806,7 +2008,7 @@ function drawCheer(s) {
       const half = c.taps.length === 2 ? .5 : 1;
       for (let k = Math.min(8, n - seenTaps[i]); k > 0; k--) setTimeout(() => {
         const at = (i + Math.random()) * half;        // above the song's name on the left, above "up next" on the right
-        G.tap && G.tap(at, at < .6 ? .06 + Math.random() * .26 : .3 + Math.random() * .32);
+        G?.tap?.(at, at < .6 ? .06 + Math.random() * .26 : .3 + Math.random() * .32);
       }, Math.random() * 1800);                       // the counts come every 2 s
     });
     seenTaps = c.taps;
@@ -1900,17 +2102,29 @@ function drawMine(s) {
 function show(s) {
   if (s.api !== API) { $("stale").hidden = false; return; }   // old page or old server: do not guess at the shape
   $("stale").hidden = true;
+  if (VIEW === "admin" && s.engine) safe("player", () => hostPlayer(s));
+  if (VIEW === "presenter" && s.screen?.solo) {
+    // Use a local view. Preserve the host's QR and leaderboard settings for party mode.
+    const quiet = n => n && {...n, by: null, request: false, memory: null};
+    s = {...s, now: quiet(s.now), next: s.next.map(quiet), trivia: null, cheer: null,
+      screen: {...s.screen, qr: false, board: false}};
+    $("shout").hidden = true;
+    $("bursts")?.replaceChildren();
+    seenReact = (s.reactions || []).reduce((m, r) => Math.max(m, r.id), seenReact || 0);
+  }
+  if (VIEW === "admin") for (const key of ["solo", "still"]) {
+    $(key + "switch").setAttribute("aria-checked", String(!!s.screen?.[key]));
+  }
   document.documentElement.classList.remove("loading", "st-idle", "st-playing", "st-paused");
   document.documentElement.classList.add("st-" + (["idle", "playing", "paused"].includes(s.status) ? s.status : "idle"));
   status = s.status; level = s.level; mood = s.mood || "auto"; vibe = s.vibe || null;
   if (s.vibes && typeof s.vibes === "object") vibes = s.vibes;   // an older server sends none: the built-in list stays
   safe("transport", () => drawTransport(s));
   safe("MC", () => drawMC(s));
-  safe("now playing", () => drawNow(s));
-  safe("song art", () => drawArt(s));
-  if (s.visuals && (s.visuals.world === "auto" || s.visuals.world in WORLD_LEVEL) && (s.visuals.world !== vis.world || !!s.visuals.kaleido !== vis.kaleido)) {
+  if (s.visuals && validWorld(s.visuals.world) && (s.visuals.world !== vis.world || !!s.visuals.kaleido !== vis.kaleido)) {
     vis = {world: s.visuals.world, kaleido: !!s.visuals.kaleido}; safe("visuals menu", visPaint);   // the admin's pick, on every screen
   }
+  safe("now playing", () => drawNow(s));
   safe("mood", () => drawMood(s));                     // before the visual, so its first world already has the mood colours
   safe("visuals", () => drawVisual(s));
   safe("levels", drawLevels);
@@ -1922,6 +2136,7 @@ function show(s) {
   safe("why this song", () => drawWhy(s));
   safe("history", () => drawLists(s));
   safe("feedback", () => drawFeedback(s));
+  if (VIEW === "admin") safe("memories", () => drawMemories(s.memories));
   safe("reactions", () => drawReactions(s));
   safe("my requests", () => drawMine(s));
   safe("sides", () => drawCheer(s));
@@ -1965,7 +2180,6 @@ function show(s) {
       : "No place set: the MC will not name one.";
   }));
   if (s.engine_error) $("err").textContent = "Player error: " + s.engine_error;
-  if (VIEW === "admin" && s.engine) safe("player", () => hostPlayer(s));
 }
 
 // 3+ characters ask the server (names first, then songs close in meaning), 250 ms after the last key;
@@ -2014,7 +2228,17 @@ function showResults(list, typed) {
       $("q").value = ""; suggest(); $("reqmsg").textContent = "";
       const by = VIEW === "guest" ? $("byname").value.trim() : "";
       if (VIEW === "guest") store("algo-name", by);
-      if (await post("/request", by ? {file: s.file, name: by} : {file: s.file})) {
+      const payload = by ? {file: s.file, name: by} : {file: s.file};
+      if (VIEW === "guest" && $("shareMemory").checked && $("memory").value.trim()) {
+        payload.memory = $("memory").value.trim();
+        payload.share_memory = true;
+      }
+      if (await post("/request", payload)) {
+        if (VIEW === "guest") {
+          $("shareMemory").checked = false;
+          $("memory").value = "";
+          $("memory").closest("details").open = false;
+        }
         $("reqmsg").textContent = `Requested ${short(s.name)}. The DJ fits it in 1 to 3 songs from now.`;
         if (VIEW === "guest") { mine = [...mine.filter(m => m.name !== s.name), {name: s.name, at: Date.now()}].slice(-3); store("algo-mine", mine); mineNight = [...new Set([...mineNight, s.name])]; store("algo-asked-" + CODE, mineNight); if (last) drawMine(last); }
       }
@@ -2287,8 +2511,6 @@ function hostPlayer(s) {
     advancing = true;
     post("/advance", e.need_advance ? {} : {swap: true}).finally(() => { advancing = false; });
   }
-  // a reload mid-party (or another tab started it): the music can only start here after a tap on Play here
-  drawTransport(s);
 }
 async function playHere(s) {
   P.unlock();
@@ -2475,6 +2697,14 @@ vis = visPrefs();
       document.activeElement.blur();
       await post("/sides", {names: [$("sidea").value.trim() || SIDES[0], $("sideb").value.trim() || SIDES[1]]});
     });
+    for (const key of ["solo", "still"]) {
+      const button = $(key + "switch");
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await post("/screen", {[key]: button.getAttribute("aria-checked") !== "true"}); }
+        finally { button.disabled = false; }
+      };
+    }
     $("boardswitch").onclick = async () => {
       const b = $("boardswitch"), on = b.getAttribute("aria-checked") !== "true";
       b.disabled = true;

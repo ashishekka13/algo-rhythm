@@ -33,7 +33,7 @@ import numpy as np
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects import postgresql, sqlite
 
-from algo_rhythm import config, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, pulse, recipe, repository, storage, timing, transition, trivia
+from algo_rhythm import config, credits, db, dj, joins, library, live, live_plan, mc, mc_lines, mixlearn, places, pulse, recipe, repository, storage, timing, transition, trivia
 
 log = logging.getLogger("algo_rhythm.party")
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: read off a big screen
@@ -51,7 +51,7 @@ SIDE_MAX = 20          # characters in a side's name
 TAPS_PER_SAVE = 24     # counted per guest in one save (every 2 s): nobody taps to a beat faster
 NOTE_MAX = 200         # characters of a voter's own words about a rough mix
 REACTIONS = ("🔥", "❤️", "🙌", "💃", "🎉")
-WORLDS = ("auto", "koi", "lanterns", "flowers", "holi")
+WORLDS = ("cassette", "reels", "orbit", "auto", "koi", "lanterns", "flowers", "holi")
 
 
 class NotFound(Exception):
@@ -73,7 +73,7 @@ def hash_key(key):
 def new_state(level):
     return {"v": 1, "level": level, "mood": None, "status": "idle", "epoch": 0, "playhead": 0.0, "reported_at": None,
             "seed": secrets.token_hex(8), "history": {}, "counts": {}, "played": [], "requests": [], "deadline": {}, "early": None, "queue": [], "timeline": [],
-            "log": [], "positions": 0, "logged": None, "visuals": {"world": "auto", "kaleido": False}, "screen": {"qr": True}, "requesters": {},
+            "log": [], "positions": 0, "logged": None, "visuals": {"world": "cassette", "kaleido": False}, "screen": {"qr": True}, "requesters": {},
             "location": None, "trivia": {"on": False, "asked": []},
             "mc": {"enabled": True, "used": [], "level": None, "prev": None, "changed": False, "last_line": None, "dedications": [],
                    "last_at": None}}
@@ -555,6 +555,7 @@ def _advance(code, swap, t):
                 return {"status": "ready"}  # the next join is ready and not on the air yet: one ahead is enough
             else:
                 sess.commit_next(None)
+                credits.bind(sess, st)
             tl[-1]["rendering"] = [token, time.time()]
             base, target = tl[-2], tl[-1]["entry"]
         dump(sess, st)
@@ -638,6 +639,7 @@ def _render_and_attach(code, token, swap, t, lib, snap, base, nxt_entry, name, p
             if not sess.swap_next(nxt_entry, last["entry"]):
                 dump(sess, st)
                 return {"status": "nothing"}
+            credits.bind(sess, st)
             for k in ("item", "rid", "ex", "skip", "body_start"):
                 last.pop(k, None)
         elif (last.get("rendering") or [None])[0] != token:
@@ -681,6 +683,7 @@ def transport(code, action):
                 st.update(status="playing", reported_at=time.time())
         elif action == "restart":
             sess.reset()
+            credits.clear(sess, st)
             st.update(status="idle", playhead=0.0, reported_at=None, epoch=st["epoch"] + 1)
             st.pop("swapping", None)
         elif action == "skip":
@@ -707,6 +710,7 @@ def end(code):
             return
         if st["status"] == "playing":
             st["playhead"] = playhead_now(st)
+        credits.clear(sess, st)
         st.update(status="ended", reported_at=None)
         st.setdefault("ended_at", time.time())
         st.pop("swapping", None)
@@ -721,18 +725,16 @@ def _shown_name(name, limit=24):
     return "".join(ch for ch in " ".join(name.split())[:limit] if ch.isprintable()) if isinstance(name, str) else ""
 
 
-def request(code, file, by=None, text=None):
-    """A request from the song list (by: the name the guest typed, shown as "requested by")."""
+def review_memory(code, key, approved):
+    act(code, lambda sess, st: credits.review(sess, st, key, approved))
+
+
+def request(code, file, by=None, text=None, *, host=False, memory=None, share_memory=False):
+    """A request from the song list. Sharing a memory needs explicit opt-in."""
     def go(sess, st):
-        sess.request(file)
+        note = _shown_name(memory, 60) if share_memory is True and not host else ""
+        credits.queue(sess, st, file, host=host, by=_shown_name(by), memory=note)
         name = sess.songs[sess.by_file[file]]["name"]
-        who = _shown_name(by)
-        if who:
-            req = st["requesters"]
-            req.pop(name, None)
-            req[name] = who
-            while len(req) > 50:
-                req.pop(next(iter(req)))
         try:
             repository.record_request(sess.party_id, text or name, file, "queued")
         except Exception:
@@ -919,7 +921,7 @@ def talk(code, text, guest=False, name=None):
 
     def go(sess, st):
         def req(file):
-            sess.request(file)
+            credits.queue(sess, st, file, host=not guest, by=_shown_name(name))
             try:
                 repository.record_request(sess.party_id, text.strip()[:300], file, "queued")
             except Exception:
@@ -1065,19 +1067,16 @@ def trivia_me(code, guest):
     return out
 
 
-def set_screen(code, qr=None, board=None):
-    """The host's choices for the big screen: qr = show the join QR code (and the code); board = show the trivia
-    leaderboard along one side. None leaves a choice as it is."""
-    for v in (qr, board):
-        if v is not None and not isinstance(v, bool):
-            raise ValueError("qr and board are true or false")
+def set_screen(code, qr=None, board=None, solo=None, still=None):
+    """Patch the host's display preferences. Solo affects only the TV."""
+    changes = {"qr": qr, "board": board, "solo": solo, "still": still}
+    for key, value in changes.items():
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(f"{key} must be true or false")
 
     def go(sess, st):
         sc = {"qr": True, "board": False, **(st.get("screen") or {})}
-        if qr is not None:
-            sc["qr"] = qr
-        if board is not None:
-            sc["board"] = board
+        sc.update({k: v for k, v in changes.items() if v is not None})
         st["screen"] = sc
     act(code, go)
 
@@ -1146,9 +1145,11 @@ def views(code, kinds=(False, True)):
     lib = library.get()
     party_id, st = read(code)
     sess = session_from(st, lib)
+    ph = sess.playhead()
+    sess.playhead = lambda: ph  # one snapshot even at the midpoint of a blend
     v = sess.view(st["status"])
     v["code"] = code
-    v["playhead"] = round(playhead_now(st), 3)
+    v["playhead"] = round(ph, 3)
     try:
         v["pulse"] = pulse.window(sess.timeline, sess.songs, v["playhead"]) if st["status"] in ("playing", "paused") else None
     except Exception:  # decoration only: the visuals fall back to the BPM
@@ -1158,6 +1159,9 @@ def views(code, kinds=(False, True)):
     v["visuals"] = dict(st.get("visuals") or {"world": "auto", "kaleido": False})
     sc = st.get("screen") or {}
     v["screen"] = {"qr": sc.get("qr", True), "board": sc.get("board", False)}  # older parties: the QR on, the board off
+    for key in ("solo", "still"):
+        if sc.get(key):
+            v["screen"][key] = True
     if v["screen"]["board"]:
         v["leaderboard"] = trivia.board(party_id, 8)
     v["cheer"] = cheer_view(party_id, st)
@@ -1170,9 +1174,7 @@ def views(code, kinds=(False, True)):
     except Exception:
         log.exception("could not show the trivia round of %s", code)
         v["trivia"] = None
-    for e in [v["now"], *v["next"]]:
-        if e and e.get("request") and e["name"] in st["requesters"]:
-            e["by"] = st["requesters"][e["name"]]
+    index = credits.decorate(sess, st, v, ph)
     since = db.now() - datetime.timedelta(seconds=REACTION_SHOW_S)
     with repository.session() as s:
         v["reactions"] = [{"id": r.id, "emoji": r.emoji} for r in s.scalars(
@@ -1186,5 +1188,6 @@ def views(code, kinds=(False, True)):
     if False in kinds:
         out[False] = v
     if True in kinds:  # the host's: the same, plus the MC location and what its player needs
-        out[True] = {**v, "location": location_view(st), "engine": engine_view(sess, st)}
+        out[True] = {**v, "memories": list(credits.memories(sess, st, index)),
+                     "location": location_view(st), "engine": engine_view(sess, st)}
     return out

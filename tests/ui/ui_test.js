@@ -666,6 +666,12 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       win.show(guest);
       win.show({...guest, now: {...guest.now, memory: undefined}});
       check("deck: host hide removes the memory", get("deckMemory").hidden && !get("deckMemory").textContent);
+      let lift = 0;
+      const deck = win.eval("deck"), tapped = deck.tap;
+      deck.tap = () => { lift++; tapped(); };
+      for (const taps of [[0], [3]]) win.show({...state, cheer: {names: null, members: null, taps, share: null}});
+      await wait(1900);
+      check("deck: the room's taps reach the cassette", lift === 3 && !tv.errors.length, [lift, tv.errors]);
       win.show({...state, visuals:{world:"reels"}, now:entry("Host song", {request:true, pick:"host"})});
       check("deck: host picks", get("tape").textContent === "HOST PICK");
       win.show({...state, visuals:{world:"orbit"}});

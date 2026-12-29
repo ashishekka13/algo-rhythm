@@ -2007,6 +2007,7 @@ function drawCheer(s) {
     if (seenTaps && seenTaps.length === c.taps.length) c.taps.forEach((n, i) => {   // new taps bloom, on their side's half
       const half = c.taps.length === 2 ? .5 : 1;
       for (let k = Math.min(8, n - seenTaps[i]); k > 0; k--) setTimeout(() => {
+        if (deckWorld(vis.world)) { if (!s.screen?.solo) deck?.tap(); return; }
         const at = (i + Math.random()) * half;        // above the song's name on the left, above "up next" on the right
         G?.tap?.(at, at < .6 ? .06 + Math.random() * .26 : .3 + Math.random() * .32);
       }, Math.random() * 1800);                       // the counts come every 2 s

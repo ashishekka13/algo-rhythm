@@ -23,6 +23,7 @@ function cassetteDisplay() {
     elapsed = 0,
     rotation = 0,
     energy = 0.55,
+    room = 0,
     mode = 2,
     ink,
     tone;
@@ -175,7 +176,8 @@ function cassetteDisplay() {
     const period = 60 / bpm;
     const hit = decay(pulse?.beats, pos, period, 5.6);
     const down = decay(pulse?.downbeats, pos, period * 4, 8.4);
-    let hook = blend;
+    room *= Math.exp(-dt * 1.5);
+    let hook = Math.max(blend, room);
     for (const event of pulse?.drops || []) {
       if (event.t <= pos && event.kind !== "phrase") hook = Math.max(hook, 1 - (pos - event.t) / 1.8);
     }
@@ -297,5 +299,6 @@ function cassetteDisplay() {
     } else if (raf || stillKey !== sig) refresh();
     stillKey = sig;
   }
+  update.tap = () => { room = Math.min(1, room + 0.15); };   // the room's taps swell the same light a hook does
   return update;
 }

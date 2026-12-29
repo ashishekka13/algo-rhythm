@@ -86,6 +86,12 @@ def main():
     assert early["vocal_out_at_s"] < 2 and abs(later["vocal_in_at_s"] - transition.LATE_AT * 16) < 2, (early, later)
     assert early["vocal_out_at_s"] < later["vocal_out_at_s"] <= later["vocal_in_at_s"] and not later["out_midline"], later
 
+    # a voice already mid-line at 0 is not cut there, nor let in there
+    swap = lambda **k: transition.line_swap_gains(voice, voice, sr, **k)[2]
+    assert swap()["vocal_out_at_s"] == swap()["vocal_in_at_s"] == 0, swap()
+    assert swap(a_open=True)["vocal_out_at_s"] > 1 and not swap(a_open=True)["out_midline"], swap(a_open=True)
+    assert swap(b_open=True)["vocal_in_at_s"] > 2, swap(b_open=True)
+
     # from the database: the majority decides each mix once, a tie teaches nothing, an unknown song is left out
     with repository.session() as s:
         s.add(db.Party(id=1, level="high", code="ABCDEF"))

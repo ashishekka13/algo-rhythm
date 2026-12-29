@@ -59,6 +59,11 @@ def load(library, song, window):
                                      "entry": None})
 
 
+def mid_line(song, ex):
+    """Is the song's singer in the middle of a line where the excerpt starts?"""
+    return any(x < ex.src0 - 2 * transition.VOX_HOP and y > ex.src0 + 2 * transition.VOX_HOP for x, y in song.get("segs") or [])
+
+
 def _cut(ex, k, off):
     """Drop the first k beats (off samples) of ex, in place, the way trim_quiet_head and echo_entry do."""
     ex.audio = ex.audio[off:]
@@ -190,7 +195,8 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
             plan = {}
             with timing.count("blend_try"):
                 before, overlap, nxt_skip, info = transition.transition(seg, beats, nx.audio, nx.beats, SR, "blend",
-                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan, late=late)
+                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan, late=late,
+                                                                        b_open=mid_line(song, nx))
             info.update(overlap_beats=overlap_beats, handover="late" if late else "early")
             if plan.get("kind") != "blend":  # the incoming excerpt is too short to hold the overlap at this tempo ratio
                 return "short", None

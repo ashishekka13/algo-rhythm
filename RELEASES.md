@@ -18,6 +18,8 @@
 - Echo-outs are no longer abrupt: the old song fades out over 12 beats and the new one rises over 8.
 - Songs get more time, popular ones most; only votes make one shorter. How long is no fixed rule: Gemini scores how long a room wants each song to go on, and
   votes move it. "Rough" now also asks whether the song before ended too soon or went on too long, and typed notes count.
+- **Fix:** a singer in the middle of a line when a blend starts is no longer cut off (or let in) there, but at the end
+  of the line. This was behind most "singing got cut" votes.
 - In a blend the new singer can come in later, so the old one is not cut off at the start of the mix. Votes decide:
   of the first 39 rated blends, 14 of 23 with a later singer were smooth, 5 of 16 with an early one.
 - The party report leaves out "Did the AI hear what the room heard?" when Gemini reviewed no joins.

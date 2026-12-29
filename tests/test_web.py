@@ -37,7 +37,6 @@ def main(library="test_library"):
         assert r.status_code == 200 and b"<html" in r.content.lower() and r.headers["cache-control"] == "no-store", path
     assert b"function garden" in c.get("/static/visuals.js").content
     assert b"function cassetteDisplay" in c.get("/static/cassette.js").content
-    assert c.get("/static/wordmark.png").headers["content-type"] == "image/png"
     assert c.get("/static/nope.js").status_code == 404
     songs = c.get("/api/songs").json()
     assert len(songs) == c.get("/health").json()["songs"] >= 8

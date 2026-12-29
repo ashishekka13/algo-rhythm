@@ -14,6 +14,13 @@
 
 ## Unreleased
 
+## v1.3.1 (2026-12-29)
+
+### Fixed: big screen
+- "Mixing into" sits beside the join code, no longer over the cassette, which stays bright through a mix.
+- The logo is drawn, not a picture, so it stays sharp on a TV.
+- No Still button on the big screen; the host's Still TV switch does it. A slow computer holds a still picture until the next song.
+
 ## v1.3 (2026-12-29)
 
 ### Cassette + Orbit

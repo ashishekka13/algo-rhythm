@@ -662,7 +662,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       win.show({...guest, screen:{qr:true, board:true, solo:true, still:true}});
       check("solo TV: no guest details, invite or leaderboard", get("join").hidden && get("pboard").hidden
         && get("deckMemory").hidden && get("nowlabel").textContent === "Now playing" && get("tape").textContent === "FILM"
-        && get("still").hidden && !get("err").textContent, [tv.errors,get("err").textContent]);
+        && !get("still") && !get("err").textContent, [tv.errors,get("err").textContent]);
       win.show(guest);
       win.show({...guest, now: {...guest.now, memory: undefined}});
       check("deck: host hide removes the memory", get("deckMemory").hidden && !get("deckMemory").textContent);
@@ -677,7 +677,11 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       win.show({...state, visuals:{world:"orbit"}});
       check("deck: orbit only, no tape", get("tapeBox").hidden && !get("deck").hidden);
       for (let i=1; i<=260; i++) win.frame(1000+i*40);
-      check("deck: sustained slow frames trigger still mode", get("still").getAttribute("aria-pressed") === "true");
+      const held = win.rafs;
+      win.frame(11600);
+      check("deck: sustained slow frames stop the motion", win.rafs === held, [held, win.rafs]);
+      win.show({...state, visuals:{world:"orbit"}, now: entry("Another - Film", {track_number: 9})});
+      check("deck: the next song tries motion again", win.rafs > held, [held, win.rafs]);
       win.show({...state, visuals:{world:"koi"}});
       check("deck: switch back to garden", get("deck").hidden && tv.G()?.stats.world === "koi" && !tv.errors.length, tv.errors);
       win.close();

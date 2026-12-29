@@ -12,7 +12,7 @@ const inline = (page, name) => {
   if (!page.includes(tag)) throw new Error(`live.html no longer loads /static/${name}`);
   return page.replace(tag, () => `<script>${fs.readFileSync(require("path").join(STATIC, name), "utf8")}</script>`);
 };
-const html = inline(inline(fs.readFileSync(require("path").join(STATIC, "live.html"), "utf8"), "visuals.js"), "player.js");
+const html = inline(inline(inline(fs.readFileSync(require("path").join(STATIC, "live.html"), "utf8"), "visuals.js"), "player.js"), "cassette.js");
 const CODE = "TESTAB", ROUTES = {"/": `/p/${CODE}/host`, "/guest": `/p/${CODE}`, "/presenter": `/p/${CODE}/screen`};
 // the page's own URLs -> the ones these checks were written against
 const plain = url => url.replace(new RegExp(`^/api/p/${CODE}`), "").replace(/^\/api/, "");
@@ -244,10 +244,12 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     await wait(300);
     const GD = g.D, mineTxt = () => GD.getElementById("mine").textContent.replace(/\s+/g, " ");
     GD.getElementById("byname").value = "Priya";
+    GD.getElementById("memory").value = "Keep private";
     check("request: songs to tap before anything is typed, none already queued", /Or tap one of these.*Zinda/.test(GD.getElementById("results").textContent), GD.getElementById("results").textContent);
     const q = GD.getElementById("q"); q.value = "tu"; q.dispatchEvent(new g.dom.window.Event("input"));
     GD.querySelector("#results button").click(); await wait(50);
     check("request: posts the file with the guest's name", rposts[0] && rposts[0].url === "/request" && rposts[0].file === "t.mp3" && rposts[0].name === "Priya", rposts);
+    check("request: no memory sent without opt-in", !("memory" in rposts[0]) && !("share_memory" in rposts[0]));
     check("request: shows its live place in the queue", /#2.*Tum Hi Ho.*You're #2 in the queue/.test(mineTxt()), mineTxt());
     check("request: the name is kept for next time", JSON.parse(g.dom.window.localStorage.getItem("algo-name")) === "Priya");
     st = {...base, now: entry("Tum Hi Ho", {request: true, by: "Priya"}), next: [entry("Kabira Encore - YJHD")]};
@@ -577,6 +579,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
         && sentLoc[0].text === "Goa" && sentLoc[0].host, [loc.value, hint, sentLoc]);
       Q.dom.window.close();
     }
+    A.D.getElementById("lowpower").click();  // only opt-in hosts decode artwork
+    await wait(100);
     const box = A.D.querySelector(".songart"), imgs = [...box.querySelectorAll("img")];
     const layer = u => imgs.find(i => i.getAttribute("src") === u), op = u => layer(u) ? Number(layer(u).style.opacity) : null;
     check("art: shown with the song's image at full strength, moving", !box.hidden && op(K) === 1 && box.classList.contains("moving"), [box.hidden, imgs.map(i => [i.getAttribute("src"), i.style.opacity]), box.className]);
@@ -629,7 +633,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
       let T = 1000;
       const o = open(path, async (url) => ({ok: true, json: async () => (url === "/songs" ? [] : stateFn(T))}), w => {
         w.HTMLCanvasElement.prototype.getContext = function () { return this._c || (this._c = fakeCtx()); };
-        w.rafs = 0; w.requestAnimationFrame = () => ++w.rafs; w.cancelAnimationFrame = () => {};
+        w.rafs = 0; w.requestAnimationFrame = cb => { w.frame = cb; return ++w.rafs; }; w.cancelAnimationFrame = () => {};
         Object.defineProperty(w.performance, "now", {value: () => T, configurable: true});
         if (calmMotion) w.matchMedia = q => ({matches: /reduce/.test(q)});
         if (stored) w.localStorage.setItem("algo-visuals", JSON.stringify(stored));
@@ -641,6 +645,74 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     const env = n => ({t0: 9, dt: 0.1, rms: Array(n).fill(0.5), bass: Array(n).fill(0.3), treble: Array(n).fill(0.4)});
     const P = s => ({server_s: s, bpm: 120, beats: [10, 10.5, 11, 11.5, 12], downbeats: [10, 12], drops: [{t: 11.2, kind: "drop"}], env: env(60)});
 
+    {
+      const state = {...base, visuals: {world: "cassette"}, now: entry("Song - Film", {track_number: 3}),
+        pulse: P(10.2), screen: {qr: true, board: true}, leaderboard: [{name: "Nia", coins: 30}]};
+      const tv = vis("/presenter", () => state);
+      await wait(250);
+      const get = id => tv.D.getElementById(id), win = tv.dom.window;
+      check("deck: DJ credit, title, film, track, real QR and board",
+        get("nowlabel").textContent === "DJ pick" && get("note").textContent === "Song"
+        && get("tape").textContent === "FILM" && get("trackNo").textContent === "TRACK 03"
+        && !get("join").hidden && !get("pboard").hidden && !tv.G() && win.rafs === 1, [tv.errors, win.rafs]);
+      const guest = {...state, now: entry("Song - Film", {track_number: 4, request: true, by: "Ana", memory: "<b>Hi</b>"})};
+      win.show(guest);
+      check("deck: safely renders the approved note on that play only", get("tape").textContent === "ANA’S PICK"
+        && !get("deckMemory").hidden && !get("deckMemory").querySelector("b") && win.rafs === 1);
+      win.show({...guest, screen:{qr:true, board:true, solo:true, still:true}});
+      check("solo TV: no guest details, invite or leaderboard", get("join").hidden && get("pboard").hidden
+        && get("deckMemory").hidden && get("nowlabel").textContent === "Now playing" && get("tape").textContent === "FILM"
+        && get("still").hidden && !get("err").textContent, [tv.errors,get("err").textContent]);
+      win.show(guest);
+      win.show({...guest, now: {...guest.now, memory: undefined}});
+      check("deck: host hide removes the memory", get("deckMemory").hidden && !get("deckMemory").textContent);
+      let lift = 0;
+      const deck = win.eval("deck"), tapped = deck.tap;
+      deck.tap = () => { lift++; tapped(); };
+      for (const taps of [[0], [3]]) win.show({...state, cheer: {names: null, members: null, taps, share: null}});
+      await wait(1900);
+      check("deck: the room's taps reach the cassette", lift === 3 && !tv.errors.length, [lift, tv.errors]);
+      win.show({...state, visuals:{world:"reels"}, now:entry("Host song", {request:true, pick:"host"})});
+      check("deck: host picks", get("tape").textContent === "HOST PICK");
+      win.show({...state, visuals:{world:"orbit"}});
+      check("deck: orbit only, no tape", get("tapeBox").hidden && !get("deck").hidden);
+      for (let i=1; i<=260; i++) win.frame(1000+i*40);
+      check("deck: sustained slow frames trigger still mode", get("still").getAttribute("aria-pressed") === "true");
+      win.show({...state, visuals:{world:"koi"}});
+      check("deck: switch back to garden", get("deck").hidden && tv.G()?.stats.world === "koi" && !tv.errors.length, tv.errors);
+      win.close();
+      const quiet = vis("/presenter", () => state, {calmMotion:true});
+      await wait(200);
+      check("deck: reduced motion has no animation loop", !quiet.dom.window.rafs && !quiet.errors.length, quiet.errors);
+      quiet.dom.window.close();
+    }
+    {
+      const calls = [], data = {...base, visuals: {world:"cassette"}, reactions: []};
+      const server = async (url, opt) => {
+        if (opt?.method === "POST") calls.push({url, ...JSON.parse(opt.body)});
+        return {ok:true, json:async () => url === "/songs" ? [{file:"x", name:"Test song", mood:"party"}] : data};
+      };
+      const user = open("/guest", server), host = open("/", server);
+      await wait(300);
+      const field = id => user.D.getElementById(id);
+      field("memory").value = "Our train ride";
+      field("shareMemory").checked = true;
+      user.D.querySelector("#results button").click();
+      await wait(100);
+      check("guest: opt-in applies to one request only", calls.some(x => x.url === "/request" && x.share_memory && x.memory === "Our train ride")
+        && !field("shareMemory").checked && !field("memory").value, calls);
+      const note = {id:"one", by:"Ana", name:"Song", text:"<b>Text</b>", approved:false};
+      host.dom.window.show({...data, memories:[note], reactions:[{id:1,emoji:"🔥"}]});
+      const review = host.D.querySelector("#reviews button");
+      review.click();
+      await wait(100);
+      check("host: moderates plain text with authenticated request", !host.D.querySelector("#reviews q b")
+        && calls.some(x => x.url === "/memory" && x.id === "one" && x.approved && x.host), calls);
+      host.dom.window.show({...data, reactions:[{id:1,emoji:"🔥"}]});
+      check("host: reaction counts deduplicate and host and guest never mount either renderer", host.D.querySelector("#reactionCounts b").textContent === "1"
+        && [host,user].every(o => o.dom.window.eval("!G && !deck") && !o.errors.length && !o.D.getElementById("err").textContent));
+      host.dom.window.close(); user.dom.window.close();
+    }
     // beats fire when the local clock crosses pulse.beats, once each; a reading slightly behind slows the clock, never reverses it
     const V = vis("/presenter", T => ({...base, pulse: P(9.8 + (T - 1000) / 1000)}));
     await wait(300);
@@ -717,6 +789,8 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     // admin: the Visuals menu and the Kaleidoscope switch take effect, are kept in this browser, and ride on the Presenter link
     const A = vis("/", () => base);
     await wait(300);
+    check("low-power host never starts the garden", !A.G() && !A.dom.window.rafs);
+    A.D.getElementById("lowpower").click();
     const sel = A.D.getElementById("vis"), aG = A.G();
     check("admin visuals: Auto by default, world from the song, no Kaleidoscope switch", sel.value === "auto" && !A.D.getElementById("kaleido")
       && aG.stats.world === "koi" && aG.kaleido === false, [sel.value, aG.stats.world, aG.kaleido]);
@@ -735,12 +809,13 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
     Sv.dom.window.close();
     const Gv = vis("/guest?world=holi&kaleido=1", () => base, {stored: {world: "flowers", kaleido: true}});
     await wait(300);
-    check("guest (old server, no visuals in state): Auto, no kaleidoscope", Gv.G().stats.world === "koi" && Gv.G().kaleido === false, [Gv.G().stats.world, Gv.G().kaleido]);
+    check("guest (old server, no visuals in state): Auto, no kaleidoscope", !Gv.G() && Gv.dom.window.eval("vis.world === 'auto' && !vis.kaleido"), Gv.errors);
     Gv.dom.window.close();
     for (const path of ["/guest", "/presenter"]) {   // the admin's pick reaches every screen through /state
       const Sy = vis(path, () => ({...base, visuals: {world: "holi", kaleido: true}}), {stored: {world: "flowers", kaleido: false}});
       await wait(300);
-      check(`${path.slice(1)}: follows the admin's visuals from the server (Holi + kaleidoscope)`, Sy.G().stats.world === "holi" && Sy.G().kaleido === true, [Sy.G().stats.world, Sy.G().kaleido]);
+      if (path === "/guest") check("guest receives settings without starting visuals", !Sy.G() && Sy.dom.window.eval("vis.world === 'holi' && vis.kaleido"), Sy.errors);
+      else check(`${path.slice(1)}: follows the admin's visuals from the server (Holi + kaleidoscope)`, Sy.G().stats.world === "holi" && Sy.G().kaleido === true, [Sy.G().stats.world, Sy.G().kaleido]);
       Sy.dom.window.close();
     }
 
@@ -771,7 +846,7 @@ const check = (name, cond, detail) => { if (!cond) { failures++; } console.log(`
 
     // mood theme: the picked vibe first, else the picked mood, else the song's own mood; one m-* class on <html>, its colours and the visual's weather
     let ms = {...base, vibe: "romantic", mood: "romantic", level: "medium"};
-    const Mv = vis("/guest", () => ms);
+    const Mv = vis("/presenter", () => ms);
     await wait(300);
     const H = Mv.D.documentElement, theme = () => [...H.classList].filter(c => c.startsWith("m-")).join(),
       acc = () => Mv.dom.window.getComputedStyle(H).getPropertyValue("--acc").trim().toUpperCase();

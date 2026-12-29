@@ -14,6 +14,8 @@
 
 ## Unreleased
 
+## v1.3 (2026-12-29)
+
 ### Cassette + Orbit
 - New parties open with a beat-synced cassette on the big screen. Hosts can choose Live Reels, Orbit or the existing visuals.
 - The host and guest pages use a black theme. The low-power host and guests skip the visual renderer and song image loads.

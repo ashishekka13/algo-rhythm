@@ -12,7 +12,7 @@
 
 ---
 
-## Unreleased
+## v1.4 (2026-12-29)
 
 ### Changed: mixing
 - Echo-outs are no longer abrupt: the old song fades out over 12 beats and the new one rises over 8.

@@ -59,8 +59,15 @@ def main():
     assert v.seconds(a) == mixlearn.PLAY_MOST_S
     known = lambda pull, sure=1.0: {**a, "llm": {"pull": pull, "pull_confidence": sure}}
     want = lambda s, votes=None: live_plan.play_s(s, 80, votes)
-    assert want(a) == 80 and want(known(1.0)) == 120 and want(known(0.2)) == 60 and want(known(1.0, 0.0)) == 80
+    assert want(a) == 80 and want(known(1.0)) == 120 and want(known(0.2)) == 80 and want(known(1.0, 0.0)) == 80
     assert want(known(0.7)) < want(known(0.7), v) <= dj.FLEX_MAX_S
+
+    part = lambda n: {"start_s": 10.0, "end_s": 10.0 + n}
+    fit = lambda n, votes=None: live_plan.length_fit(part(n), known(1.0), 80, votes)
+    assert fit(60) < fit(100) < fit(120) == fit(140) == 1, "too short costs, longer does not"
+    tired = mixlearn.Votes()
+    tired.add(a, b, blend, 40.0, False, ["less_from"])
+    assert fit(140, tired) < fit(110, tired) == 1, "until a room says it went on too long"
 
     # the singer's hand-over: early or late, whichever went smoother
     v = mixlearn.Votes()

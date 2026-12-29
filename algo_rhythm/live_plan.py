@@ -15,7 +15,9 @@ import numpy as np
 from algo_rhythm import dj
 
 # live: the best bit of the next song first (hook + "best"), its own intro only as a tie-breaker
-WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 1.6, "entry": 1.2, "best": 1.0, "mood_pick": 1.5, "length": 1.5}
+# length pulls against best, exit and join, so those weigh more with it: over 560 simulated joins each stayed as good (Dec 2026)
+WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 1.25, "mood_pick": 1.5, "length": 1.0,
+           "join": 1.5}
 MOODS = ("auto",) + tuple(dj.MOOD_WORDS)
 # The one control the listener sees: each vibe is an energy level plus a crowd mood (library medians: sad 0.18,
 # chill 0.21, romantic 0.33 (mostly medium), party 0.74).
@@ -78,15 +80,20 @@ def weighted_pick(rng, options, temp):
 
 def play_s(song, excerpt_s, votes=None):
     """How long a song would best play: Gemini's word on how long the room wants it (enrich.PULL_PROMPT; excerpt_s when
-    it is unsure), moved by what the rooms said. A preference among the song's good parts, never a rule."""
+    it is unsure, and never less: only the rooms make a song shorter), moved by what they said. A preference among the
+    song's good parts, not a rule."""
     llm = song.get("llm") or {}
     want = PULL_S[0] + (PULL_S[1] - PULL_S[0]) * min(1.0, max(0.0, (llm.get("pull", 0.0) - PULL_LOW) / (1 - PULL_LOW)))
-    s = excerpt_s + llm.get("pull_confidence", 0.0) * (want - excerpt_s) + (votes.seconds(song) if votes else 0.0)
+    s = excerpt_s + llm.get("pull_confidence", 0.0) * max(0.0, want - excerpt_s) + (votes.seconds(song) if votes else 0.0)
     return min(dj.FLEX_MAX_S, max(dj.FLEX_MIN_S, s))
 
 
-def length_fit(w, want_s):
-    return 1 - min(1.0, abs(w["end_s"] - w["start_s"] - want_s) / (dj.FLEX_MAX_S - dj.FLEX_MIN_S))
+def length_fit(w, song, excerpt_s, votes=None):
+    """0..1: does this part give the song its time? Longer is fine too, unless the rooms said it went on too long."""
+    short = play_s(song, excerpt_s, votes) - (w["end_s"] - w["start_s"])
+    if short < 0 and not (votes and votes.seconds(song) < 0):
+        return 1.0
+    return 1 - min(1.0, abs(short) / (dj.FLEX_MAX_S - dj.FLEX_MIN_S))
 
 
 class Planner:
@@ -222,8 +229,6 @@ class Planner:
             terms0, kind, why, match = bases[i]
             g = self.songs[i]["energy_pct"] if forced is not None else goal  # a request is never "off the curve"
 
-            want_s = play_s(self.songs[i], self.excerpt_s, self.votes)
-
             def best_of(windows):
                 best = None
                 for w in windows:
@@ -239,7 +244,7 @@ class Planner:
                             and w["first_db"] is not None and prev_w["last_db"] - w["first_db"] > ECHO_MAX_DROP_DB:
                         continue
                     terms = {**terms0, **dj.window_terms(self.songs[i], g, w, prev_w, swap_ok=kind == "blend"),
-                             "build": 1.0 if w["natural_start"] else 0.0, "length": length_fit(w, want_s)}
+                             "build": 1.0 if w["natural_start"] else 0.0, "length": length_fit(w, self.songs[i], self.excerpt_s, self.votes)}
                     if self.mood is not None and forced is None:  # a request is never "off the mood"
                         terms["mood_pick"] = self.picked(i)
                     score = sum(WEIGHTS[k] * v for k, v in terms.items())

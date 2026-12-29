@@ -16,7 +16,7 @@
 
 ### Changed: mixing
 - Echo-outs are no longer abrupt: the old song fades out over 12 beats and the new one rises over 8.
-- Popular songs play longer. How long is no fixed rule: Gemini scores how long a room wants each song to go on, and
+- Songs get more time, popular ones most; only votes make one shorter. How long is no fixed rule: Gemini scores how long a room wants each song to go on, and
   votes move it. "Rough" now also asks whether the song before ended too soon or went on too long, and typed notes count.
 - In a blend the new singer can come in later, so the old one is not cut off at the start of the mix. Votes decide:
   of the first 39 rated blends, 14 of 23 with a later singer were smooth, 5 of 16 with an early one.

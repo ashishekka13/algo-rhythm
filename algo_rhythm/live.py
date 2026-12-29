@@ -707,7 +707,6 @@ def alternatives(planner, songs, entry, nxt_entry, limit=2):
     """Other parts of the incoming song, best first: the hook is not the only place a mix can go."""
     song, cur = songs[nxt_entry["song"]], nxt_entry["window"]
     seen, scored = {(cur["start_beat"], cur["end_beat"])}, []
-    want_s = live_plan.play_s(song, planner.excerpt_s, planner.votes)
     for w in planner.win[nxt_entry["song"]] + planner.all_windows(nxt_entry["song"]):
         key = (w["start_beat"], w["end_beat"])
         if key in seen:
@@ -717,7 +716,7 @@ def alternatives(planner, songs, entry, nxt_entry, limit=2):
                 or w["in_low_rel"] < -live_plan.DIP_EDGE_DB or w["first_rel"] < -live_plan.QUIET_EDGE_DB:
             continue
         t = dj.window_terms(song, song["energy_pct"], w, entry["window"])
-        scored.append((t["join"] + t["clean"] + 0.5 * t["hook"] + t["exit"] + t["entry"] + t["best"] + live_plan.length_fit(w, want_s),
+        scored.append((t["join"] + t["clean"] + 0.5 * t["hook"] + t["exit"] + t["entry"] + t["best"] + live_plan.length_fit(w, song, planner.excerpt_s, planner.votes),
                        -w["start_beat"], w))
     return [w for _, _, w in sorted(scored, key=lambda x: (x[0], x[1]), reverse=True)[:limit]]
 

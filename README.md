@@ -172,7 +172,7 @@ Energy used by the planner = measured energy rank blended with Gemini's class (w
 Only about 8% of pairs pass every gate; the rest join with an echo-out.
 
 ### 4.5 Which part of a song plays (`dj.candidate_windows`)
-Any start, any length from **50 to 140 s** (preferred: 60 to 120 s by how long Gemini says a room wants the song, `enrich.PULL_PROMPT`, moved by the rooms' own votes; `live_plan.play_s`), at least **4 sung phrases**. Scored on the best bit (usually the hook), a lead-in, an instrumental exit, steady drums at the edges, and whether the part **starts and ends between sung lines**. `tools/explain_mix.py` prints this scoring for a real 3-song mix.
+Any start, any length from **50 to 140 s** (preferred: 80 to 120 s by how long Gemini says a room wants the song, `enrich.PULL_PROMPT`, moved by the rooms' own votes; longer is fine, shorter only when a room asks; `live_plan.play_s`), at least **4 sung phrases**. Scored on the best bit (usually the hook), a lead-in, an instrumental exit, steady drums at the edges, and whether the part **starts and ends between sung lines**. `tools/explain_mix.py` prints this scoring for a real 3-song mix.
 
 ### 4.6 Live planner (`live_plan.py`)
 Plans the next 4 songs after the locked one. Levels low/medium/high/max = centres 0.125/0.375/0.625/0.875 of the energy rank, held until changed. Requests land 1 to 3 songs ahead; a request that fits the song on air takes the next slot. The last 12 songs cannot repeat; played songs get a penalty.

@@ -20,6 +20,7 @@
   votes move it. "Rough" now also asks whether the song before ended too soon or went on too long, and typed notes count.
 - In a blend the new singer can come in later, so the old one is not cut off at the start of the mix. Votes decide:
   of the first 39 rated blends, 14 of 23 with a later singer were smooth, 5 of 16 with an early one.
+- The party report leaves out "Did the AI hear what the room heard?" when Gemini reviewed no joins.
 - One Party button. Every song on the Peak button was on Party too; Ask the DJ still takes "peak".
 
 ## v1.3.1 (2026-12-29)

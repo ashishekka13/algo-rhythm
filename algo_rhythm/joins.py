@@ -59,6 +59,11 @@ def load(library, song, window):
                                      "entry": None})
 
 
+def mid_line(song, ex):
+    """Is the song's singer in the middle of a line where the excerpt starts?"""
+    return any(x < ex.src0 - 2 * transition.VOX_HOP and y > ex.src0 + 2 * transition.VOX_HOP for x, y in song.get("segs") or [])
+
+
 def _cut(ex, k, off):
     """Drop the first k beats (off samples) of ex, in place, the way trim_quiet_head and echo_entry do."""
     ex.audio = ex.audio[off:]
@@ -143,12 +148,13 @@ class Join:
 
 
 def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda limit: [], say=lambda msg: None,
-                overlap_beats=transition.OVERLAP_BEATS, avoid=()):
+                overlap_beats=transition.OVERLAP_BEATS, avoid=(), late=False):
     """Render the transition from excerpt `a` (playing from sample `skip`; its planner entry `entry`) into nxt_entry,
     measuring it. If a blend has a hole, a bump or two voices, audition other parts of the song (alternatives(limit)
     gives other windows, best first); only if none works, fall back to an echo-out. nxt_entry's window and
     transition_in are updated to what was used. overlap_beats: how long a blend lasts; avoid: start times of parts of
-    the song that went rough here before, tried only when nothing else is left (mixlearn). Returns a Join."""
+    the song that went rough here before, tried only when nothing else is left; late: the new singer comes
+    in later in a blend (mixlearn). Returns a Join."""
     seg, beats, seg_voc = a.audio, a.beats, a.voc
     song = songs[nxt_entry["song"]]
     original = nxt_entry["window"]
@@ -189,8 +195,9 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
             plan = {}
             with timing.count("blend_try"):
                 before, overlap, nxt_skip, info = transition.transition(seg, beats, nx.audio, nx.beats, SR, "blend",
-                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan)
-            info["overlap_beats"] = overlap_beats
+                                                                        seg_voc, nx.voc, overlap_beats=overlap_beats, plan=plan, late=late,
+                                                                        b_open=mid_line(song, nx))
+            info.update(overlap_beats=overlap_beats, handover="late" if late else "early")
             if plan.get("kind") != "blend":  # the incoming excerpt is too short to hold the overlap at this tempo ratio
                 return "short", None
             if info.get("vocal_swap"):
@@ -232,7 +239,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         nxt = load_in(original)
         kind = nxt_entry["transition_in"] = "echo"
         say(f"into '{name}': {why}{' (tried other parts too)' if n else ''}, used an echo-out")
-    # An echo-out is a hard cut, so it matters even more where the incoming song starts: audition parts too.
+    # An echo-out does not match beats, so it matters even more where the incoming song starts: audition parts too.
     cands = parts()
     best = None
     for w in cands:
@@ -268,4 +275,8 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         if abs(jump) <= 0.85 * dj.QA_LOUDNESS_JUMP_DB and live.dip_db(before, f_overlap, nxt.audio, f_skip, SR) <= 0.75 * dj.QA_MAX_DIP_DB:
             overlap, nxt_skip, info = f_overlap, f_skip, {**info, "filler": filler.STYLE}
             plan.update(fill=fplan["fill"], fill_delay=fplan["delay"])
+    if not info.get("filler"):  # a drum fill already bridges the cut
+        before, overlap, nxt_skip, fade = live.soften_echo(before, overlap, nxt.audio, nxt_skip, SR, plan["src_period_s"],
+                                                           float(np.median(np.diff(nxt.beats))), plan["feedback"], skip)
+        info = {**info, "fade_s": round(fade, 3)}
     return Join(before, overlap, nxt, nxt_skip, info, plan)

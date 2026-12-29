@@ -136,7 +136,7 @@ def join_item(a, j, J, asset=lambda kind, audio: None, mc_line=None):
         mplay, duck = mc_play(J + at, len(voice) / SR, asset("mc", voice), gain)
         plays.append(mplay)
     return {"v": VERSION, "start_s": round(J, T_DP), "overlap_s": round(L, T_DP), "file": j.nxt.p["file"],
-            "join": {"type": j.plan["kind"], "plays": plays, "duck": duck}, "body": body(j.nxt, j.nxt_skip, J + L)}
+            "join": {"type": j.plan["kind"], "fade_s": j.info.get("fade_s", 0.0), "plays": plays, "duck": duck}, "body": body(j.nxt, j.nxt_skip, J + L)}
 
 
 def next_join_at(item, nxt_skip, a0):

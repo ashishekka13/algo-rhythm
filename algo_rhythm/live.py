@@ -37,6 +37,7 @@ EXCERPT_S = 80   # preferred length only; each song's window is free between dj.
 STATIC = Path(__file__).parent / "static" / "live.html"
 OWN_DIP_MARGIN_DB = 2  # a blend's hole must be this much deeper than the outgoing song's own quietest moment
 ECHO_MAX_HOLD_S = 8  # an echo-out may hold the incoming singer back this long to enter on a line start
+ECHO_FADE_BEATS, ECHO_RISE_BEATS, ECHO_RISE_DB = 12, 8, -16  # picked by ear from before/after clips (Dec 2026)
 ECHO_LOOK_BEATS = 16  # an echo-out cuts within the outgoing song's last 16 beats (twice that only if nothing is clean there)
 ECHO_HOLD_MAX_BEATS = 8  # holding the incoming singer back longer than 2 bars sounds stretched: start the song later
 ECHO_LEAD_BEATS = 4  # ...on a bar line about 1 bar before its singer's line, so the music leads in briefly
@@ -286,6 +287,7 @@ class Session:
 
     def set_vibe(self, name):
         """One of live_plan.VIBES: sets the energy level and the mood together."""
+        name = "party" if name == "peak" else name  # a page opened before the two buttons became one
         with self.lock:
             if name not in live_plan.VIBES:
                 raise ValueError("unknown vibe")
@@ -669,6 +671,21 @@ def echo_out(seg, beats, nxt, nxt_beats, before, sr, seg_voc=None, nxt_voc=None,
     return a, best[1], best[2], {"type": "echo-out", **out_info, **in_info}, cost, nxt, nxt_voc, nxt_beats
 
 
+def soften_echo(before, overlap, nxt, n, sr, p_out, p_in, feedback, skip=0):
+    """An echo-out without the hard cut: the old song fades over its last ECHO_FADE_BEATS down to the level of its first
+    echo, and the new song rises to full level over its first ECHO_RISE_BEATS. Both go into the overlap, so nothing else
+    that plays changes. p_out, p_in: beat lengths (s). Returns (before, overlap, nxt_skip, seconds of old song in the overlap)."""
+    f = max(0, min(int(ECHO_FADE_BEATS * p_out * sr), len(before) - skip))
+    r = min(int(ECHO_RISE_BEATS * p_in * sr), len(nxt))
+    m = max(n, r)
+    old = before[len(before) - f:] * (1 - (1 - feedback) * np.linspace(0, 1, f) ** 1.5)[:, None]
+    rise = np.ones(m)
+    rise[:r] = 10 ** (ECHO_RISE_DB * (1 - np.linspace(0, 1, r)) ** 1.3 / 20)
+    new = nxt[:m] * rise[:, None]
+    new[:n] += overlap[:n] - nxt[:n]  # the echo itself
+    return before[:len(before) - f], np.concatenate([old, new]), m, f / sr
+
+
 def blend_is_clean(before, overlap, nxt, nxt_skip, info, sr):
     """The offline QA gate's checks, run on one freshly rendered blend. False -> use an echo-out instead."""
     if len(before) < 8 * sr or len(nxt) - nxt_skip < 8 * sr:  # too little audio either side to verify it: do not trust it
@@ -699,7 +716,8 @@ def alternatives(planner, songs, entry, nxt_entry, limit=2):
                 or w["in_low_rel"] < -live_plan.DIP_EDGE_DB or w["first_rel"] < -live_plan.QUIET_EDGE_DB:
             continue
         t = dj.window_terms(song, song["energy_pct"], w, entry["window"])
-        scored.append((t["join"] + t["clean"] + 0.5 * t["hook"] + t["exit"] + t["entry"] + t["best"], -w["start_beat"], w))
+        scored.append((t["join"] + t["clean"] + 0.5 * t["hook"] + t["exit"] + t["entry"] + t["best"] + live_plan.length_fit(w, song, planner.excerpt_s, planner.votes),
+                       -w["start_beat"], w))
     return [w for _, _, w in sorted(scored, key=lambda x: (x[0], x[1]), reverse=True)[:limit]]
 
 
@@ -725,8 +743,10 @@ def mc_room(overlap, nxt, nxt_skip, nxt_voc, info, sr=dj.OUT_SR, search_s=None):
                                   for a, b in transition.sung_segments(nxt_voc[:nxt_skip], sr, ref) if b * scale + 0.3 > gate]
         segs += [(a + n_ov / sr, b + n_ov / sr) for a, b in
                  transition.sung_segments(nxt_voc[nxt_skip:nxt_skip + max(0, room - n_ov)], sr, ref)]
-    else:  # echo-out: the echo is music only, and the overlap runs on the incoming song's own clock
-        segs = transition.sung_segments(nxt_voc[:room], sr, ref)
+    else:  # echo-out: the old song fades out first; then the echo is music only, on the incoming song's own clock
+        cut = info.get("fade_s", 0.0)
+        segs = ([(0.0, cut)] if cut else []) + [
+            (a + cut, b + cut) for a, b in transition.sung_segments(nxt_voc[:max(0, room - int(cut * sr))], sr, ref)]
     k = max(0, room - n_ov)
     return np.concatenate([overlap, nxt[nxt_skip:nxt_skip + k]]), segs, room / sr
 

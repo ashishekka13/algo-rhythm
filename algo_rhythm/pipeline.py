@@ -152,11 +152,13 @@ def run_details():
     log.info("song details: %d of %d saved", done, total)
     vibes, asked = enrich.run_vibes()
     log.info("vibe scores: %d of %d saved", len(vibes), asked)
+    pulls, songs_asked = enrich.run_pull()
+    log.info("pull: %d of %d saved", pulls, songs_asked)
     root = Path(tempfile.mkdtemp())
     songs, _ = repository.load_songs(root)
     n = search.build(root, songs)
     log.info("search vectors: %d new", n)
-    return 0 if done == total and len(vibes) == asked else 1
+    return 0 if done == total and len(vibes) == asked and pulls == songs_asked else 1
 
 
 def run_tempo():

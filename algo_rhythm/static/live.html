@@ -281,8 +281,8 @@
   #restart.sure, #endparty.sure { border-color:var(--bad); color:var(--bad); }
 
   /* Energy control: the largest control on the page. Level shown by name, colour AND bar height. */
-  .levels { display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; }
-  @media (max-width:560px) { .levels { grid-template-columns:repeat(3, 1fr); } }
+  .levels { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
+  @media (max-width:560px) { .levels { grid-template-columns:repeat(6, 1fr); } .levels > * { grid-column:span 2; } .levels > :nth-child(n+4) { grid-column:span 3; } }
   .lvl { --c:var(--medium); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:12px; min-height:164px; padding:14px 4px;
     border:1px solid var(--line); border-radius:var(--radius-inner); background:rgba(255,255,255,.03); color:var(--ink-2); font-size:15px; font-weight:600; text-transform:capitalize;
     transition:background-color .25s ease, border-color .25s ease, color .25s ease, transform .16s var(--ease); }
@@ -297,7 +297,7 @@
   .lvl[data-l="high"] { --c:var(--high); --h:75%; } .lvl[data-l="max"] { --c:var(--max); --h:100%; }
   /* each vibe button wears its mood's colour (the bar height still shows the energy) */
   .lvl[data-v="chill"] { --c:#5EEAD4; } .lvl[data-v="sad"] { --c:#9DB0E8; } .lvl[data-v="romantic"] { --c:#FF7AB6; }
-  .lvl[data-v="groove"] { --c:#B98CFF; } .lvl[data-v="party"] { --c:#FFB23E; } .lvl[data-v="peak"] { --c:#FF6B85; }
+  .lvl[data-v="groove"] { --c:#B98CFF; } .lvl[data-v="party"] { --c:#FFB23E; }
   .lvl.on { color:var(--ink); border-color:var(--c); background:color-mix(in oklab, var(--c) 16%, transparent);
     box-shadow:0 0 34px -8px var(--c); animation:glow calc(var(--beat) * 2) ease-in-out infinite; }
   .lvl.on .bar i { opacity:1; }
@@ -673,7 +673,7 @@
   }
   html.lowpower :is(.songart,.art) { display:none; }
   #levels .lvl { --c:#68d1bf; }
-  #levels :is([data-v="sad"],[data-v="romantic"],[data-v="peak"]) { --c:#e48eae; }
+  #levels :is([data-v="sad"],[data-v="romantic"]) { --c:#e48eae; }
   #levels .ico { width:26px; height:26px; }
   #v-admin .by, #v-guest .by { color:#f2abc6; background:#26161e; }
   #reactionCounts { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px; font:14px var(--mono); }
@@ -750,7 +750,6 @@
   <symbol id="v-romantic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/></g></symbol>
   <symbol id="v-groove" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5l10-2v12.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></g></symbol>
   <symbol id="v-party" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9 3 21l12-5z"/><path d="M12 9c1.5-1.5 1.5-3.5 0-5.5M15.5 12.5c2-1.5 4-1.5 5.5 0M15 9l4-4M20 2.5v.01M20.5 8.5v.01"/></g></symbol>
-  <symbol id="v-peak" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13.5h6L10 22l9-12h-6.5z"/></g></symbol>
   <symbol id="ar-rec" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#e8679a"/>
     <circle cx="50" cy="50" r="34" fill="none" stroke="#0e0e10" stroke-opacity=".28" stroke-width="2.6"/>
     <circle cx="50" cy="50" r="24" fill="none" stroke="#0e0e10" stroke-opacity=".28" stroke-width="2.6"/>
@@ -1319,7 +1318,7 @@ const headers = (extra = {}) => { const k = VIEW === "admin" ? hostKey() : null;
 document.getElementById("app").replaceChildren(document.getElementById("t-" + VIEW).content.cloneNode(true));
 document.body.className = "v-" + VIEW;
 const $ = id => document.getElementById(id);
-let vibe = null, vibes = {chill: "low", sad: "low", romantic: "medium", groove: "medium", party: "high", peak: "max"}, mood = "auto", songs = [], status = "idle", level = "medium", sure = false, last = null, shownNow = null, lastP = 0, offlineSince = 0;
+let vibe = null, vibes = {chill: "low", sad: "low", romantic: "medium", groove: "medium", party: "high"}, mood = "auto", songs = [], status = "idle", level = "medium", sure = false, last = null, shownNow = null, lastP = 0, offlineSince = 0;
 const calm = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
 function el(tag, cls, text) {
@@ -1842,7 +1841,8 @@ function drawFeedback(s) {
 }
 // after "Rough": what felt off? The songs, the mix or both, in taps or in their own words; every part is optional
 const WHY = [["The songs", [["songs", "Don't go together"], ["mood", "Mood jumped"]]],
-  ["The mix", [["beats", "Beats clashed"], ["cut", "Singing got cut"], ["long", "Too long"], ["sudden", "Too sudden"]]]];
+  ["The mix", [["beats", "Beats clashed"], ["cut", "Singing got cut"], ["long", "Too long"], ["sudden", "Too sudden"]]],
+  ["The song before", [["more_from", "Ended too soon"], ["less_from", "Went on too long"]]]];
 let whyPos = null;
 function whyAsk(pos) {
   const f = $("fbwhy");

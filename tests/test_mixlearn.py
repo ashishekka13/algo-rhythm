@@ -2,6 +2,8 @@
 import os
 import tempfile
 
+import numpy as np
+
 
 def song(name, bpm=100, key="8A"):
     return {"file": name, "tempo": {"bpm": bpm}, "key": {"camelot": key}}
@@ -10,7 +12,7 @@ def song(name, bpm=100, key="8A"):
 def main():
     os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/x.db"
     os.environ.pop("STORAGE_URL", None)
-    from algo_rhythm import db, genai, mixlearn, repository
+    from algo_rhythm import db, dj, genai, live_plan, mixlearn, repository, transition
     a, b, far, other = song("a"), song("b", 102), song("far", 109), song("other", 101)
     blend, echo = {"type": "blend", "overlap_beats": 32}, {"type": "echo-out"}
     assert [mixlearn.pair_class(a, x, "blend") for x in (b, far, song("k", 100, "2A"))] == ["good", "weak", "weak"]
@@ -46,6 +48,50 @@ def main():
     assert v.beats(a, far) == v.beats(a, b) == 32
     assert v.cost(a, b, "blend") == 0 < v.cost(a, far, "blend") and v.cost(a, far, "echo") > 0.5
 
+    # play time: more or less of a song is learned for that song only, and blames neither the mix nor the pair
+    v = mixlearn.Votes()
+    v.add(a, b, blend, 40.0, False, ["more_from"])
+    assert v.seconds(a) == mixlearn.PLAY_STEP_S and v.seconds(b) == 0 and not v.pairs and not v.last and v.avoid(a, b) == ()
+    v.add(a, b, blend, 40.0, False, ["less_into", "cut"])
+    assert v.seconds(b) == -mixlearn.PLAY_STEP_S and v.avoid(a, b) == (40.0,), "the cut still counts against the mix"
+    for _ in range(9):
+        v.add(a, b, blend, 40.0, False, ["more_from"])
+    assert v.seconds(a) == mixlearn.PLAY_MOST_S
+    known = lambda pull, sure=1.0: {**a, "llm": {"pull": pull, "pull_confidence": sure}}
+    want = lambda s, votes=None: live_plan.play_s(s, 80, votes)
+    assert want(a) == 80 and want(known(1.0)) == 120 and want(known(0.2)) == 80 and want(known(1.0, 0.0)) == 80
+    assert want(known(0.7)) < want(known(0.7), v) <= dj.FLEX_MAX_S
+
+    part = lambda n: {"start_s": 10.0, "end_s": 10.0 + n}
+    fit = lambda n, votes=None: live_plan.length_fit(part(n), known(1.0), 80, votes)
+    assert fit(60) < fit(100) < fit(120) == fit(140) == 1, "too short costs, longer does not"
+    tired = mixlearn.Votes()
+    tired.add(a, b, blend, 40.0, False, ["less_from"])
+    assert fit(140, tired) < fit(110, tired) == 1, "until a room says it went on too long"
+
+    # the singer's hand-over: early or late, whichever went smoother
+    v = mixlearn.Votes()
+    v.add(a, b, {**blend, "vocal_in_at_s": 0.0}, 1.0, False)
+    assert v.late()
+    for _ in range(3):
+        v.add(a, b, {**blend, "vocal_in_at_s": 6.0}, 1.0, False)
+    assert not v.late()
+
+    # two songs that sing 2 s lines with 1 s gaps through a 16 s overlap: early cuts the old voice at once, late near LATE_AT
+    sr = 8000
+    t = np.arange(16 * sr) / sr
+    voice = np.repeat((0.3 * np.sin(2 * np.pi * 440 * t) * ((t + 0.5) % 3 < 2))[:, None], 2, axis=1)
+    when = lambda late: transition.line_swap_gains(voice, np.roll(voice, sr, axis=0), sr, late=late)[2]
+    early, later = when(False), when(True)
+    assert early["vocal_out_at_s"] < 2 and abs(later["vocal_in_at_s"] - transition.LATE_AT * 16) < 2, (early, later)
+    assert early["vocal_out_at_s"] < later["vocal_out_at_s"] <= later["vocal_in_at_s"] and not later["out_midline"], later
+
+    # a voice already mid-line at 0 is not cut there, nor let in there
+    swap = lambda **k: transition.line_swap_gains(voice, voice, sr, **k)[2]
+    assert swap()["vocal_out_at_s"] == swap()["vocal_in_at_s"] == 0, swap()
+    assert swap(a_open=True)["vocal_out_at_s"] > 1 and not swap(a_open=True)["out_midline"], swap(a_open=True)
+    assert swap(b_open=True)["vocal_in_at_s"] > 2, swap(b_open=True)
+
     # from the database: the majority decides each mix once, a tie teaches nothing, an unknown song is left out
     with repository.session() as s:
         s.add(db.Party(id=1, level="high", code="ABCDEF"))
@@ -63,6 +109,9 @@ def main():
 
     # a note in their own words becomes reasons; without Gemini the vote stays, without a reason
     assert mixlearn.note_reasons("beat hil gaya", lambda *a, **k: {"reasons": ["beats", "beats"]}) == ["beats"]
+    from algo_rhythm import enrich
+    said = enrich.clean_pull([{"pull": 90, "confidence": 0.9}, {"pull": 30, "confidence": 0.1}])
+    assert said == {"pull": 0.84, "pull_confidence": 0.5}, said
 
     def down(*a, **k):
         raise genai.QuotaError("cap")

@@ -115,6 +115,14 @@ def record_feedback(party_id, position, guest, target, value):
         s.commit()
 
 
+def join_songs(party_id, position):
+    """The names of the two songs of the mix at `position`: (the one before, the one it went into); None when unknown."""
+    with session() as s:
+        names = dict(s.execute(select(db.Play.position, db.Song.name).join(db.Song, db.Song.id == db.Play.song_id)
+                               .where(db.Play.party_id == party_id, db.Play.position.in_((position - 1, position)))).all())
+    return names.get(position - 1), names.get(position)
+
+
 def explain_feedback(party_id, position, guest, reasons, note):
     """Why this guest called the mix rough. False when they did not."""
     with session() as s:

@@ -285,8 +285,8 @@ function render(d) {
   const c = d.calibration || {matrix: {}}, m = c.matrix || {};
   const cell = (k, agree, label) => { const names = m[k] || [];
     return `<div class="cell ${agree ? "agree" : "off"}"><b>${agree ? "✓" : "✗"} ${names.length}</b><p>${label}</p>${names.length ? `<p>${names.slice(0, 4).map(x => esc(short(x))).join(", ")}${names.length > 4 ? "…" : ""}</p>` : ""}</div>`; };
-  html.push(`<section class="card" aria-labelledby="h-cal"><h2 id="h-cal">Did the AI hear what the room heard?</h2>
-    <p class="lede">After each join, Gemini listens to a recording of it and scores it out of 5. Here's how that compares with the room's votes, for joins with ${3}+ votes.
+  if (c.judged) html.push(`<section class="card" aria-labelledby="h-cal"><h2 id="h-cal">Did the AI hear what the room heard?</h2>
+    <p class="lede">Gemini listened to recordings of this party's joins and scored them out of 5. Here's how that compares with the room's votes, for joins with ${3}+ votes.
       ${c.judged ? ` They agreed on ${c.agreed} of ${c.judged} (${pct(c.rate)}).` : ""}</p>
     <div class="matrix" role="table" aria-label="Gemini's verdict against the room's">
       <div role="row" style="display:contents"><span></span><span class="h" role="columnheader">Room: smooth</span><span class="h" role="columnheader">Room: rough</span></div>

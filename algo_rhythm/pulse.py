@@ -43,10 +43,11 @@ def window(timeline, songs, now):
                 bpm = 60 / period
             at, src = item["body"]["src"][0]
             m = b + (at - src)                                  # song time to music time
-            on = (m >= at - 0.06) & (m < end - 0.06)            # its first beat may sit a hair before the hand-over
+            fade = (item["join"] or {}).get("fade_s", 0.0)       # an echo-out: the old song's last beats, then the new one's own
+            on = (m >= (start + fade if fade else at) - 0.06) & (m < end - 0.06)  # its first beat may sit a hair before the hand-over
             first = song["phrases"]["start_beats"][0] if song["phrases"]["start_beats"] else 0
             if length:
-                o = overlap_beats(start, length, before or period, period, item["join"]["type"])
+                o = overlap_beats(start, fade or length, before or period, period, item["join"]["type"])
                 o = o[o < (m[on][0] if on.any() else end) - 0.2]
                 beats += list(o)
                 down += list(o[::4])

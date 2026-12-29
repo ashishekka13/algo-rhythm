@@ -590,7 +590,8 @@ def _render_and_attach(code, token, swap, t, lib, snap, base, nxt_entry, name, p
             beats, avoid = (planner.votes.beats(*pair), planner.votes.avoid(*pair)) if planner.votes else (transition.OVERLAP_BEATS, ())
             j = joins.render_join(lib.root, lib.songs, base["entry"], a, base["skip"], nxt_entry,
                                   alternatives=lambda limit: live.alternatives(planner, lib.songs, base["entry"], nxt_entry, limit),
-                                  say=said.append, overlap_beats=beats, avoid=avoid)
+                                  say=said.append, overlap_beats=beats, avoid=avoid,
+                                  late=bool(planner.votes and planner.votes.late()))
             if j.info.get("overlap_beats", transition.OVERLAP_BEATS) != transition.OVERLAP_BEATS:
                 said.append(f"into '{name}': a shorter blend, from the votes on earlier mixes")
     except Exception:
@@ -775,7 +776,8 @@ def explain(code, guest, position, reasons, note=None):
     if not repository.explain_feedback(party_id, position, guest, sorted(set(reasons)), note):
         raise ValueError("rate the mix rough first")
     if note:  # saved above first: the words are kept even when Gemini cannot be asked
-        repository.explain_feedback(party_id, position, guest, sorted({*reasons, *mixlearn.note_reasons(note)}), note)
+        found = mixlearn.note_reasons(note, songs=repository.join_songs(party_id, position))
+        repository.explain_feedback(party_id, position, guest, sorted({*reasons, *found}), note)
     library.get().learn()
 
 

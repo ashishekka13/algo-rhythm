@@ -158,6 +158,7 @@ def _levels(v, sr, hop_s=0.05):
 VOX_HOP = 0.02      # vocal envelope step (s)
 LINE_GAP_S = 0.3    # a silence this long between two sung segments is a gap between lines
 PASSAGE_GAP_S = 1.5  # and this long: the verse or chorus is over
+HOLE_S = 4          # ...if that is at most this long before the last line that fits
 OUT_BY = 0.6        # the outgoing voice must be gone by this share of the overlap
 CUT_GUARD_S = 0.4   # never cut a voice within this long before a line starts (the breath belongs to that line)
 LEAD_S = 0.05       # let an incoming line in this much before its detected onset, so its first consonant is whole
@@ -267,16 +268,22 @@ def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None, late
         t_out = cuts[0]
     else:  # no clean cut: the softest moment (between words), never simply at the start
         db, h = _levels(av, sr)
-        k = int(limit / (h / sr))
+        # late: just before a line of the new singer, but not in the first third of the time there is: the old song is
+        # still loud there (a room heard the new words as too low), and not long before that line, which leaves a hole
+        near = [a for a in line_starts(sb) if limit / 3 <= a <= limit] if late else []
+        hi = min(near, key=lambda a: abs(a - LATE_AT * dur)) if near else limit
+        k = int(hi / (h / sr))
+        k0 = max(2, k // 2 if late else 0)
         soft = np.convolve(db[:k], np.ones(3) / 3, "same")
-        t_out = (int(np.argmin(soft[2:])) + 2) * h / sr if k > 4 else 0.0
+        t_out = (int(np.argmin(soft[k0:])) + k0) * h / sr if k > 4 else 0.0
     # late: the line nearest LATE_AT, and the last clean cut before it, where both exist
     late_in = [a for a in line_starts(sb) if cuts and cuts[0] <= a <= limit] if late else []
     if late_in:
         t = min(late_in, key=lambda a: abs(a - LATE_AT * dur))
     if late and cuts:
         until = [c for c in cuts if not late_in or c <= t]
-        t_out = max([c for c in until if not any(c <= a < c + PASSAGE_GAP_S for a, _ in sa)] or until)
+        # a verse's end that comes much sooner would leave a hole with no singer (a room heard 7 s as "a bit off")
+        t_out = max([c for c in until if c >= max(until) - HOLE_S and not any(c <= a < c + PASSAGE_GAP_S for a, _ in sa)] or until)
     # the incoming voice starts at the first line that begins after the outgoing one has gone
     starts = [t] if late_in else [a for a in line_starts(sb) if a >= t_out]
     t_in = max(t_out, starts[0] - LEAD_S) if starts else None

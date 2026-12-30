@@ -20,6 +20,7 @@ import numpy as np
 from algo_rhythm import dj, filler, live, mixlearn, timing, transition
 
 SR = dj.OUT_SR
+GROOVE_OK, GROOVE_GAIN = 0.4, 0.1  # drums that match less than this are worth a look at other parts; one must gain this much
 _try_pool = concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("TRY_THREADS", "4")),
                                                   thread_name_prefix="blend-try")
 
@@ -173,10 +174,11 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         ex = loaded[k]
         return Excerpt(ex.audio, ex.beats.copy(), ex.voc, copy.deepcopy(ex.p))
 
+    went_rough = lambda w: any(abs(w["start_s"] - t) < mixlearn.SAME_PART_S for t in avoid)
+
     def parts():
         """The planned part and three others, those that went rough before last."""
-        ws = [original] + alternatives(3)
-        return sorted(ws, key=lambda w: any(abs(w["start_s"] - t) < mixlearn.SAME_PART_S for t in avoid))
+        return sorted([original] + alternatives(3), key=went_rough)
 
     nxt = load_in(original)
     kind = nxt_entry["transition_in"]
@@ -187,6 +189,7 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
     if kind == "blend":
         why = ""
         tries = parts()
+        rough = [w for w in tries if went_rough(w)]
         limit = len(tries) - 1  # the last try is taken even if a line is cut, rather than an echo-out
 
         def attempt(n, w):
@@ -219,15 +222,34 @@ def render_join(library, songs, entry, a, skip, nxt_entry, alternatives=lambda l
         # the planned part first (most joins end here); if it fails, the other parts side by side, and the first that
         # passes in their order wins: the same choice as trying them one by one, in about the time of one
         results = {0: _try_pool.submit(timing.bound(attempt), 0, tries[0])}
+        try_others = lambda: results.update({k: _try_pool.submit(timing.bound(attempt), k, tries[k])
+                                             for k in range(len(tries)) if k not in results})
+
+        def better_drums(n, got):
+            """The other part whose drums fall in best with the song on air, when those of part n hardly do; else n.
+            Only parts that lose nothing else for it: not the best bit, nor a verse's end."""
+            try_others()
+            keeps = lambda k: tries[k]["has_best"] >= tries[n]["has_best"] and dj.finish(tries[k]) >= dj.finish(tries[n])
+            passed = {n: got}
+            for k in range(n + 1, len(tries)):
+                if keeps(k) and tries[k] not in rough:
+                    why, other = results[k].result()
+                    if why is None:
+                        passed[k] = other
+            top = max(passed, key=lambda k: passed[k][4]["groove"])
+            return (top, passed[top]) if passed[top][4]["groove"] > got[4]["groove"] + GROOVE_GAIN else (n, got)
+
         n = 0
         for n in range(len(tries)):
             if n == 1:
-                results.update({k: _try_pool.submit(timing.bound(attempt), k, tries[k]) for k in range(1, len(tries))})
+                try_others()
             why, got = results[n].result()
             if why == "short":
                 why = "the next song's part was too short for a blend"
                 break
             if why is None:
+                if got[4]["groove"] < GROOVE_OK:
+                    n, got = better_drums(n, got)
                 before, overlap, nxt, nxt_skip, info, plan = got
                 nxt_entry["window"] = tries[n]
                 if tries[n] is not original:

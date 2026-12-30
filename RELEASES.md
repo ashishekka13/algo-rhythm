@@ -12,6 +12,16 @@
 
 ---
 
+## Unreleased
+
+### Changed: mixing
+- A song is now left where a verse or chorus ends, not only where a line does. Of 51 rated blends, 2 of 13 were smooth when
+  25 s or more of singing was still to come, 21 of 38 otherwise. In 832 simulated joins that falls from 9% to 2%, with the best
+  bit, the joins and the play times as good as before. A preference, not a rule. The opening song may play up to 30 s longer for it.
+- In a blend the old singer stops at the end of a verse if there is one, and sings on when the new singer comes in late.
+- When the drums of two songs hardly match, the mix looks for a part of the next song where they match better, if that
+  part has the best bit and the ending of the planned one.
+
 ## v1.4 (2026-12-29)
 
 ### Changed: mixing

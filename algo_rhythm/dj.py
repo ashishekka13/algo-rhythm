@@ -50,13 +50,15 @@ TARGET_LUFS = -14
 EXCERPT_S = 60                  # target excerpt length; whole 32-beat blocks
 WEIGHTS = {"mixability": 1.0, "curve_fit": 1.2, "timbre": 0.5, "hook": 0.4,
            "vibe": 1.2, "groove": 0.4, "ease": 0.2, "join": 0.8, "blend": 0.8, "smooth": 0.8, "clean": 1.0,
-           "exit": 0.8, "entry": 0.5, "feel": 0.8, "style": 0.4, "best": 0.4, "mood": 1.2}
+           "exit": 0.8, "entry": 0.5, "feel": 0.8, "style": 0.4, "best": 0.4, "mood": 1.2,
+           "finish": 0.8}
 BEAM, BRANCH = 24, 4            # planner keeps the BEAM best partial sets, each tried with BRANCH next songs
 MAX_ATTEMPTS = 8                # re-plan (banning the worst pair) until the QA gate passes
 FLEX_MIN_S, FLEX_MAX_S = 50, 140   # live songs play between these many seconds; the best exit decides where
 MIN_SUNG_PHRASES = 4           # a played part holds at least this many sung 16-beat phrases: a real verse, not just the intro
 QA_LOUDNESS_JUMP_DB, QA_BASS_PILEUP_DB, QA_NUDGE_MS, QA_STRETCH = 3.5, 3.0, 25, 0.10
 QA_MAX_ECHO_SHARE, QA_MIN_VIBE, QA_MAX_CURVE_ERR, QA_MIN_JOIN = 0.5, 0.75, 0.25, 0.7
+FINISH_S = (10, 25)             # seconds of a verse still to sing when a song is left: up to 10 is fine, 25 as bad as it gets
 MIN_MATCH = 0.65               # a song may only follow another if their pair score is at least this
 MIN_VIBE = 0.8                 # ...and their vibe match (valence/danceability/acousticness) at least this
 QA_MAX_DIP_DB = 10             # no 0.5 s window may fall this far below the level around a transition
@@ -517,7 +519,13 @@ def window_terms(s, goal, w, prev_w, swap_ok=True):
             "hook": w["score"], "join": join, "clean": clean,
             # A DJ leaves a song where the singer is not singing, and brings the next one in the same way.
             "exit": 1.0 - w["out_vocal"], "entry": max(w.get("lead_in", 0.0), 1.0 - w["in_vocal"]),
-            "best": w.get("has_best", 0.0)}
+            # ...and where the verse or chorus is over, not only the line
+            "finish": finish(w), "best": w.get("has_best", 0.0)}
+
+
+def finish(w):
+    """0..1: is the verse or chorus over when the singer of window w hands over?"""
+    return 1 - min(1.0, max(0.0, w.get("left_s", 0.0) - FINISH_S[0]) / (FINISH_S[1] - FINISH_S[0]))
 
 
 def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spacing=None, flex=False):
@@ -552,6 +560,7 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
     slips = song.get("slips") or [0.0] * len(starts)
     segs = song.get("segs")
     from algo_rhythm import transition
+    parts = transition.passages(segs or [])
     # an edge whose beat grid slips cannot be beat-matched, however good its drums
     edge = (lambda i: (0.5 * np.mean(pm["perc"][i:i + 2]) + 0.5 * np.mean(pm["steady"][i:i + 2]))
             * (1.0 if not GRID_SLIP_GUARD or slips[i] <= GRID_MAX_SLIP_MS else 0.2)) if pm else (lambda i: 0.5)
@@ -572,12 +581,15 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
         entry_clean = float(segs is None or transition.clean_cut(segs, float(beats[sb]), guard_s=0.0))
         exit_clean = float(segs is None or any(transition.clean_cut(segs, float(beats[k]))
                                                for k in range(max(sb, eb - 4), min(eb, len(beats) - 1) + 1)))
+        # the singer hands over inside the overlap (the last 32 beats), by OUT_BY of it
+        end_s, over_s = float(beats[min(eb, len(beats) - 1)]), transition.OVERLAP_BEATS * period
+        left = transition.singing_left(parts, end_s - over_s, end_s - (1 - transition.OUT_BY) * over_s)
         in_v = float(np.mean(pm["vocal"][i:i + 2])) if pm and "vocal" in pm else 0.5
         out_v = float(np.mean(pm["vocal"][i + n - 2:i + n])) if pm and "vocal" in pm else 0.5
         length_pull = 0.0 if not flex else 0.08 * (1 - min(1.0, abs(n * pair_s / 2 - excerpt_s) / (FLEX_MAX_S - FLEX_MIN_S)))
         cands.append((0.3 * hook + 0.15 * in_q + 0.15 * out_q + 0.1 * (1 - in_v) + 0.3 * (1 - out_v) + length_pull
-                      + 0.2 * has_best + 0.15 * lead_in + 0.15 * entry_clean + 0.15 * exit_clean, -i, i, {
-            "n": n, "has_best": has_best, "lead_in": lead_in, "entry_clean": entry_clean, "exit_clean": exit_clean,
+                      + 0.2 * has_best + 0.15 * lead_in + 0.15 * entry_clean + 0.15 * exit_clean + 0.1 * finish({"left_s": left}), -i, i, {
+            "n": n, "has_best": has_best, "lead_in": lead_in, "entry_clean": entry_clean, "exit_clean": exit_clean, "left_s": round(left, 1),
             "start_beat": sb, "end_beat": eb, "start_s": round(float(beats[sb]), 3),
             "end_s": round(float(beats[eb] if eb < len(beats) else beats[-1] + period), 3),
             "score": round(hook, 3), "in_q": round(in_q, 3), "out_q": round(out_q, 3),

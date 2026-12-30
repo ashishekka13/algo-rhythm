@@ -12,6 +12,11 @@
 
 ---
 
+## v1.5.1 (2026-12-31)
+
+- Woh Ladki Jo (Baadshah), new in the library, blends on the beat instead of always echoing out: a second reading of its beats
+  gave the same tempo (`tempo_fixes.json`).
+
 ## v1.5 (2026-12-30)
 
 ### Changed: mixing

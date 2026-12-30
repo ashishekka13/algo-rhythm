@@ -20,6 +20,10 @@
   to none for the opening song (which may play up to 30 s longer for it), with the best bit, the joins and the play times
   about as good as before. A preference, not a rule.
 - In a blend the old singer stops at the end of a verse if there is one, and sings on when the new singer comes in late.
+- With no place to stop between lines, the old singer stops just before a line of the new song, not at once: a room heard the
+  new words as too low under the old song at full volume.
+- 11 songs marked "tempo uncertain" mix on the beat again instead of always echoing out: a second reading of their beats gave
+  the same tempo, and neither wanders off the beat (`tempo_fixes.json`).
 - Each blend records how well the drums of its two songs match (`groove`), so the votes can show how much that matters.
 
 ## v1.4 (2026-12-29)

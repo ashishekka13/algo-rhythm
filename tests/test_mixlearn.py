@@ -86,6 +86,18 @@ def main():
     assert early["vocal_out_at_s"] < 2 and abs(later["vocal_in_at_s"] - transition.LATE_AT * 16) < 2, (early, later)
     assert early["vocal_out_at_s"] < later["vocal_out_at_s"] <= later["vocal_in_at_s"] and not later["out_midline"], later
 
+    # one verse that ends at 5 s, the next begins at 8: the old singer leaves at the verse's end, not after a line of the next
+    verse = np.where((t % 1.5 < 1.2) & ((t < 5) | (t > 8)), 0.3 * np.sin(2 * np.pi * 440 * t), 0)[:, None].repeat(2, axis=1)
+    out_at = transition.line_swap_gains(verse, verse * 0, sr, late=True)[2]["vocal_out_at_s"]
+    assert 4 < out_at < 8, out_at
+    parts = transition.passages([(0, 2), (2.5, 5), (8, 40)])
+    left = lambda lo, hi: transition.singing_left(parts, lo, hi)
+    assert parts == [(0, 5), (8, 40)] and left(4, 9) == left(6, 7) == 0 and left(10, 15) == 25, parts
+    assert dj.finish({"left_s": 25}) == 0 and dj.finish({"left_s": 9}) == dj.finish({}) == 1
+    # the same drums match, drums that hit between them do not
+    hits = lambda off: (0.5 * np.random.default_rng(1).standard_normal(len(t)) * ((t + off) % 0.5 < 0.05))[:, None].repeat(2, axis=1)
+    assert transition.groove_match(hits(0), hits(0), sr) > 0.9 > 0.4 > transition.groove_match(hits(0), hits(0.25), sr)
+
     # a voice already mid-line at 0 is not cut there, nor let in there
     swap = lambda **k: transition.line_swap_gains(voice, voice, sr, **k)[2]
     assert swap()["vocal_out_at_s"] == swap()["vocal_in_at_s"] == 0, swap()

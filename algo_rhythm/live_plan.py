@@ -15,15 +15,16 @@ import numpy as np
 from algo_rhythm import dj
 
 # live: the best bit of the next song first (hook + "best"), its own intro only as a tie-breaker
-# length pulls against best, exit and join, so those weigh more with it: over 560 simulated joins each stayed as good (Dec 2026)
-WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 1.25, "mood_pick": 1.5, "length": 1.0,
-           "join": 1.5}
+# length and finish pull against best and join, so those weigh more with them: over 624 simulated joins each stayed as good (Dec 2026)
+WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 1.5, "mood_pick": 1.5, "length": 1.0, "finish": 1.0,
+           "join": 2.2}
 MOODS = ("auto",) + tuple(dj.MOOD_WORDS)
 # The one control the listener sees: each vibe is an energy level plus a crowd mood (library medians: sad 0.18,
 # chill 0.21, romantic 0.33 (mostly medium), party 0.74).
 # One Party button: every song of the old Peak button was on Party too (77 of 128, Dec 2026). "max" is left to Ask the DJ.
 VIBES = {"chill": ("low", "chill"), "sad": ("low", "sad"), "romantic": ("medium", "romantic"),
          "groove": ("medium", "party"), "party": ("high", "party")}  # the listener's mood choice; auto = follow the room (keep the current mood)
+OPEN_MOVE_S = 30                                     # the opening song may play this much longer to finish a verse
 BUILD_EXTRA_S = 30                                   # the opening song plays this much longer so it can build up first
 PULL_S, PULL_LOW = (60, 120), 0.4           # seconds a song with a pull of PULL_LOW or less, and of 1.0, would best play
 LEVELS = {"low": 0.125, "medium": 0.375, "high": 0.625, "max": 0.875}  # centres of the 4 energy quartiles
@@ -159,6 +160,7 @@ class Planner:
                 if not w["natural_start"]:
                     continue
                 sc = math.exp(-((s["energy_pct"] - level_e) / 0.2) ** 2) + 0.25 * w["in_q"] + 0.2 * (1 - w["in_vocal"])
+                sc += 0.2 * dj.finish(w)  # more, and the night opens on songs that are hard to blend out of
                 sc -= (penalty or {}).get(i, 0.0)  # songs heard before are less likely to open the night
                 sc += 0.0 if self.mood is None else self.picked(i)  # and the night opens in the mood picked
                 if best is None or (sc, -i) > best[0]:
@@ -171,8 +173,16 @@ class Planner:
             ranked = sorted(((sc, (i, w)) for i, (sc, w) in per_song.items()), key=lambda o: (-o[0], o[1][0]))
             ranked = [o for o in ranked if o[0] >= ranked[0][0] - OPEN_MARGIN][:OPEN_TOP]
             i, w = weighted_pick(self.rng, ranked, OPEN_TEMP)
-            return self.entry(i, w, {}, "start", "opening track", 1.0, 0.0)
-        return self.entry(best[1], best[2], {}, "start", "opening track", 1.0, 0.0)
+        else:
+            i, w = best[1:]
+        return self.entry(i, self._opening_part(i, w), {}, "start", "opening track", 1.0, 0.0)
+
+    def _opening_part(self, i, w):
+        """The opening song plays on for up to OPEN_MOVE_S more if that brings it nearer to the end of a verse or chorus."""
+        more = lambda x: x["end_s"] - w["end_s"]
+        fits = [x for x in self.all_windows(i) if x["natural_start"] and 0 < more(x) <= OPEN_MOVE_S
+                and x["last_rel"] >= -QUIET_EDGE_DB and x["out_low_rel"] >= -DIP_EDGE_DB]
+        return max(fits + [w], key=lambda x: (dj.finish(x), -more(x)))
 
     def entry(self, i, w, terms, kind, why, match, score, request=False):
         return {"song": i, "window": w, "terms": terms, "transition_in": kind, "why": why,

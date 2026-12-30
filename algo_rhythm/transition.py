@@ -157,6 +157,9 @@ def _levels(v, sr, hop_s=0.05):
 
 VOX_HOP = 0.02      # vocal envelope step (s)
 LINE_GAP_S = 0.3    # a silence this long between two sung segments is a gap between lines
+PASSAGE_GAP_S = 1.5  # and this long: the verse or chorus is over
+HOLE_S = 4          # ...if that is at most this long before the last line that fits
+OUT_BY = 0.6        # the outgoing voice must be gone by this share of the overlap
 CUT_GUARD_S = 0.4   # never cut a voice within this long before a line starts (the breath belongs to that line)
 LEAD_S = 0.05       # let an incoming line in this much before its detected onset, so its first consonant is whole
 
@@ -210,6 +213,32 @@ def clean_cut(segs, t, guard_s=CUT_GUARD_S):
     return not any(a < t < b for a, b in segs) and not any(t < a <= t + guard_s for a, _ in segs)
 
 
+def passages(segs, gap_s=PASSAGE_GAP_S):
+    """The verses and choruses: sung lines less than gap_s apart belong together. [(start, end)] seconds."""
+    out = []
+    for a, b in segs:
+        if out and a - out[-1][1] < gap_s:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def singing_left(parts, lo, hi):
+    """Seconds of a passage (parts = passages(segs)) still to sing for a singer who must stop between lo and hi; 0 when
+    a passage ends, or nobody sings, somewhere in there."""
+    return next((b - hi for a, b in parts if a < lo and b > hi), 0.0)
+
+
+def groove_match(a, b, sr, hop=256):
+    """-1..1: do the drum hits of two songs, already on the same beats, fall together? Two songs can each sit on the
+    beat and still clash when their patterns differ (Dec 2026: 15 of 26 rated blends smooth above 0.4, 8 of 25 below)."""
+    ea, eb = (librosa.onset.onset_strength(y=librosa.to_mono(x.T), sr=sr, hop_length=hop) for x in (a, b))
+    n = min(len(ea), len(eb))
+    ea, eb = ea[:n] - ea[:n].mean(), eb[:n] - eb[:n].mean()
+    return float(np.dot(ea, eb) / (np.linalg.norm(ea) * np.linalg.norm(eb) + 1e-9))
+
+
 def line_starts(segs, gap_s=LINE_GAP_S):
     """Onsets of segments that follow a real gap (or open the excerpt): where a line begins."""
     return [a for k, (a, _) in enumerate(segs) if k == 0 or a - segs[k - 1][1] >= gap_s]
@@ -224,13 +253,14 @@ def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None, late
     """Vocal swap timed to the words, the way a DJ rides the vocal: the outgoing voice is cut where a line has ended
     and none starts within CUT_GUARD_S (never mid-word, never into the breath before a line), and the incoming voice
     is let in at full level just before one of its lines starts, so no lyric is faded in or out.
-    late: the old singer keeps singing until the new one's line near LATE_AT, instead of stopping at the first clean cut.
+    late: the old singer keeps singing until the new one's line near LATE_AT, or as long as the overlap allows when there
+    is none, instead of stopping at the first clean cut; best of all until the verse or chorus is over.
     a_open, b_open: that voice is mid-line where the overlap starts. Heard from there its line seems to begin at 0, which
     made 0 look like a clean cut: 4 of the 5 mixes a room marked "singing got cut" were cut there, mid-line.
     Returns (g_out, g_in, info); info says when a mid-line cut could not be avoided."""
     begun = lambda segs, open_: [(-60.0, segs[0][1])] + segs[1:] if open_ and segs and segs[0][0] < OPEN_S else segs
     sa, sb = begun(sung_segments(av, sr, ref_a), a_open), begun(sung_segments(bv, sr, ref_b), b_open)
-    dur, limit = len(av) / sr, 0.6 * len(av) / sr  # the outgoing voice must be gone by 60% of the overlap
+    dur, limit = len(av) / sr, OUT_BY * len(av) / sr
     cuts = ([0.0] if clean_cut(sa, 0.0) else []) + [b + 0.05 for a, b in sa if clean_cut(sa, b + 0.05)]
     cuts = [c for c in cuts if c <= limit]
     out_midline = not cuts
@@ -238,14 +268,22 @@ def line_swap_gains(av, bv, sr, fade_s=GATE_FADE_S, ref_a=None, ref_b=None, late
         t_out = cuts[0]
     else:  # no clean cut: the softest moment (between words), never simply at the start
         db, h = _levels(av, sr)
-        k = int(limit / (h / sr))
+        # late: just before a line of the new singer, but not in the first third of the time there is: the old song is
+        # still loud there (a room heard the new words as too low), and not long before that line, which leaves a hole
+        near = [a for a in line_starts(sb) if limit / 3 <= a <= limit] if late else []
+        hi = min(near, key=lambda a: abs(a - LATE_AT * dur)) if near else limit
+        k = int(hi / (h / sr))
+        k0 = max(2, k // 2 if late else 0)
         soft = np.convolve(db[:k], np.ones(3) / 3, "same")
-        t_out = (int(np.argmin(soft[2:])) + 2) * h / sr if k > 4 else 0.0
+        t_out = (int(np.argmin(soft[k0:])) + k0) * h / sr if k > 4 else 0.0
     # late: the line nearest LATE_AT, and the last clean cut before it, where both exist
     late_in = [a for a in line_starts(sb) if cuts and cuts[0] <= a <= limit] if late else []
     if late_in:
         t = min(late_in, key=lambda a: abs(a - LATE_AT * dur))
-        t_out = max(c for c in cuts if c <= t)
+    if late and cuts:
+        until = [c for c in cuts if not late_in or c <= t]
+        # a verse's end that comes much sooner would leave a hole with no singer (a room heard 7 s as "a bit off")
+        t_out = max([c for c in until if c >= max(until) - HOLE_S and not any(c <= a < c + PASSAGE_GAP_S for a, _ in sa)] or until)
     # the incoming voice starts at the first line that begins after the outgoing one has gone
     starts = [t] if late_in else [a for a in line_starts(sb) if a >= t_out]
     t_in = max(t_out, starts[0] - LEAD_S) if starts else None
@@ -375,7 +413,8 @@ def transition(a, a_beats, b, b_beats, sr, kind="blend", a_voc=None, b_voc=None,
     a_w, b_w = warped["a"], warped["b"]
     nudge = phase_offset(a_w, b_w, sr)
     b_w = shift(b_w, nudge)
-    info.update(type="blend", overlap_s=round(float(slots[-1]), 1), phase_nudge_ms=round(nudge / sr * 1000, 1))
+    info.update(type="blend", overlap_s=round(float(slots[-1]), 1), phase_nudge_ms=round(nudge / sr * 1000, 1),
+                groove=round(groove_match(a_w, b_w, sr), 2))
     from algo_rhythm import dj
     if dj.GRID_SLIP_GUARD:  # only the guard reads it: two cross-correlation sweeps, 30-40% of a blend's render
         info["grid_slip_ms"] = _timed_slip(a_w, b_w, slots, sr)

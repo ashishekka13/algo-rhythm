@@ -12,7 +12,7 @@
 
 ---
 
-## Unreleased
+## v1.5 (2026-12-30)
 
 ### Changed: mixing
 - A song is now left where a verse or chorus ends, not only where a line does. Of 51 rated blends, 2 of 13 were smooth when

@@ -15,7 +15,7 @@ import numpy as np
 from algo_rhythm import dj
 
 # live: the best bit of the next song first (hook + "best"), its own intro only as a tie-breaker
-# length and finish pull against best and join, so those weigh more with them: over 832 simulated joins each stayed as good (Dec 2026)
+# length and finish pull against best and join, so those weigh more with them: over 624 simulated joins each stayed as good (Dec 2026)
 WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 1.5, "mood_pick": 1.5, "length": 1.0, "finish": 1.0,
            "join": 2.2}
 MOODS = ("auto",) + tuple(dj.MOOD_WORDS)
@@ -160,6 +160,7 @@ class Planner:
                 if not w["natural_start"]:
                     continue
                 sc = math.exp(-((s["energy_pct"] - level_e) / 0.2) ** 2) + 0.25 * w["in_q"] + 0.2 * (1 - w["in_vocal"])
+                sc += 0.2 * dj.finish(w)  # more, and the night opens on songs that are hard to blend out of
                 sc -= (penalty or {}).get(i, 0.0)  # songs heard before are less likely to open the night
                 sc += 0.0 if self.mood is None else self.picked(i)  # and the night opens in the mood picked
                 if best is None or (sc, -i) > best[0]:

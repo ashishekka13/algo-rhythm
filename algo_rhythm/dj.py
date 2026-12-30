@@ -561,6 +561,7 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
     segs = song.get("segs")
     from algo_rhythm import transition
     parts = transition.passages(segs or [])
+    over_s = transition.OVERLAP_BEATS * period
     # an edge whose beat grid slips cannot be beat-matched, however good its drums
     edge = (lambda i: (0.5 * np.mean(pm["perc"][i:i + 2]) + 0.5 * np.mean(pm["steady"][i:i + 2]))
             * (1.0 if not GRID_SLIP_GUARD or slips[i] <= GRID_MAX_SLIP_MS else 0.2)) if pm else (lambda i: 0.5)
@@ -581,8 +582,7 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
         entry_clean = float(segs is None or transition.clean_cut(segs, float(beats[sb]), guard_s=0.0))
         exit_clean = float(segs is None or any(transition.clean_cut(segs, float(beats[k]))
                                                for k in range(max(sb, eb - 4), min(eb, len(beats) - 1) + 1)))
-        # the singer hands over inside the overlap (the last 32 beats), by OUT_BY of it
-        end_s, over_s = float(beats[min(eb, len(beats) - 1)]), transition.OVERLAP_BEATS * period
+        end_s = float(beats[min(eb, len(beats) - 1)])  # the singer hands over in the overlap before it, by OUT_BY of it
         left = transition.singing_left(parts, end_s - over_s, end_s - (1 - transition.OUT_BY) * over_s)
         in_v = float(np.mean(pm["vocal"][i:i + 2])) if pm and "vocal" in pm else 0.5
         out_v = float(np.mean(pm["vocal"][i + n - 2:i + n])) if pm and "vocal" in pm else 0.5

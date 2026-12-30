@@ -91,8 +91,9 @@ def main():
     out_at = transition.line_swap_gains(verse, verse * 0, sr, late=True)[2]["vocal_out_at_s"]
     assert 4 < out_at < 8, out_at
     parts = transition.passages([(0, 2), (2.5, 5), (8, 40)])
-    assert parts == [(0, 5), (8, 40)] and transition.singing_left(parts, 4, 9) == 0 == transition.singing_left(parts, 6, 7)
-    assert transition.singing_left(parts, 10, 15) == 25 and dj.finish({"left_s": 25}) == 0 and dj.finish({"left_s": 9}) == dj.finish({}) == 1
+    left = lambda lo, hi: transition.singing_left(parts, lo, hi)
+    assert parts == [(0, 5), (8, 40)] and left(4, 9) == left(6, 7) == 0 and left(10, 15) == 25, parts
+    assert dj.finish({"left_s": 25}) == 0 and dj.finish({"left_s": 9}) == dj.finish({}) == 1
     # the same drums match, drums that hit between them do not
     hits = lambda off: (0.5 * np.random.default_rng(1).standard_normal(len(t)) * ((t + off) % 0.5 < 0.05))[:, None].repeat(2, axis=1)
     assert transition.groove_match(hits(0), hits(0), sr) > 0.9 > 0.4 > transition.groove_match(hits(0), hits(0.25), sr)

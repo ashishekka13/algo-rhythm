@@ -47,6 +47,7 @@ BYE_GRACE_S = 5  # the tab closed: stop unless a page comes back this soon (a re
 EARLY_MIN_MATCH = 0.6     # a request jumps ahead of the locked next song only if it joins the song on air this well
 EARLY_MIN_LEFT_S = 25     # ...and only if this much of the song on air is still to come (time to render the new join)
 CLIP_EDGE_S = 8           # a join's clip: this much before the overlap, the overlap, this much after
+REPEAT_COST, REPEAT_SONGS = 5.0, 75  # points a song loses right after it played, fading over this many songs (about 2 h)
 MIX_FEEDBACK_S = 30       # guests may rate a mix while it plays and this long after it ends
 
 
@@ -189,13 +190,14 @@ class Session:
         self._save_history()
 
     def _penalties(self):
-        """Songs heard before lose points, more for repeats and for very recent ones. Fresh songs win ties."""
-        recent = set(self.played[-30:])
+        """Songs heard before lose points, more for repeats and most when heard a short while ago: a song just played
+        loses REPEAT_COST more, fading to nothing over REPEAT_SONGS songs. Fresh songs win ties."""
+        near = {i: 1 - k / REPEAT_SONGS for k, i in reversed(list(enumerate(self.played[:-REPEAT_SONGS - 1:-1])))}
         pen = {}
         for i, s in enumerate(self.songs):
             n = self.counts.get(s["file"], 0) + self.history.get(s["file"], 0)
             if n:
-                pen[i] = min(3.0, 1.5 + 0.5 * (n - 1)) + (0.5 if i in recent else 0.0)
+                pen[i] = min(3.0, 1.5 + 0.5 * (n - 1)) + REPEAT_COST * near.get(i, 0.0)
         return pen
 
     def reset(self):

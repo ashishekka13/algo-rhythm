@@ -15,9 +15,10 @@ import numpy as np
 from algo_rhythm import dj
 
 # live: the best bit of the next song first (hook + "best"), its own intro only as a tie-breaker
-# length and finish pull against best and join, so those weigh more with them: over 624 simulated joins each stayed as good (Dec 2026)
-WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 1.5, "mood_pick": 1.5, "length": 1.0, "finish": 1.0,
-           "join": 2.2}
+# finish (leave between lines, at a verse's end) and the repeat penalty (live.REPEAT_COST) pull against the rest, so best, join,
+# blend and length weigh more with them: over 34 simulated nights each stayed about as good or better (Jan 2027)
+WEIGHTS = {**dj.WEIGHTS, "hook": 0.5, "build": 0.2, "exit": 2.0, "entry": 1.2, "best": 3.5, "mood_pick": 1.5, "length": 1.5, "finish": 3.0,
+           "join": 3.5, "blend": 4.0}
 MOODS = ("auto",) + tuple(dj.MOOD_WORDS)
 # The one control the listener sees: each vibe is an energy level plus a crowd mood (library medians: sad 0.18,
 # chill 0.21, romantic 0.33 (mostly medium), party 0.74).

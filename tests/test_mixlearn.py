@@ -1,6 +1,7 @@
 """What rough and smooth votes on mixes change. Run: python -m tests.test_mixlearn"""
 import os
 import tempfile
+import types
 
 import numpy as np
 
@@ -12,7 +13,7 @@ def song(name, bpm=100, key="8A"):
 def main():
     os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/x.db"
     os.environ.pop("STORAGE_URL", None)
-    from algo_rhythm import db, dj, genai, live_plan, mixlearn, repository, transition
+    from algo_rhythm import db, dj, genai, live, live_plan, mixlearn, repository, transition
     a, b, far, other = song("a"), song("b", 102), song("far", 109), song("other", 101)
     blend, echo = {"type": "blend", "overlap_beats": 32}, {"type": "echo-out"}
     assert [mixlearn.pair_class(a, x, "blend") for x in (b, far, song("k", 100, "2A"))] == ["good", "weak", "weak"]
@@ -94,6 +95,12 @@ def main():
     left = lambda lo, hi: transition.singing_left(parts, lo, hi)
     assert parts == [(0, 5), (8, 40)] and left(4, 9) == left(6, 7) == 0 and left(10, 15) == 25, parts
     assert dj.finish({"left_s": 25}) == 0 and dj.finish({"left_s": 9}) == dj.finish({}) == 1
+    assert dj.finish({"line_end": False}) < dj.finish({"left_s": 20, "line_end": True}) < dj.finish({"line_end": True}) == 1
+    # a song just played costs the most, then less and less; one never played costs nothing, one from another night a little
+    night = types.SimpleNamespace(songs=[{"file": str(i)} for i in range(200)], played=[0, *range(2, 100), 0], history={"150": 1},
+                                  counts={str(i): 1 for i in (0, *range(2, 100))})
+    pen = live.Session._penalties(night)
+    assert pen[0] > pen[99] > pen[60] > pen[5] == pen[150] > 0 and 1 not in pen, pen
     # the same drums match, drums that hit between them do not
     hits = lambda off: (0.5 * np.random.default_rng(1).standard_normal(len(t)) * ((t + off) % 0.5 < 0.05))[:, None].repeat(2, axis=1)
     assert transition.groove_match(hits(0), hits(0), sr) > 0.9 > 0.4 > transition.groove_match(hits(0), hits(0.25), sr)

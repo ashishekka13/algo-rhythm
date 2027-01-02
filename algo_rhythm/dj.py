@@ -59,6 +59,7 @@ MIN_SUNG_PHRASES = 4           # a played part holds at least this many sung 16-
 QA_LOUDNESS_JUMP_DB, QA_BASS_PILEUP_DB, QA_NUDGE_MS, QA_STRETCH = 3.5, 3.0, 25, 0.10
 QA_MAX_ECHO_SHARE, QA_MIN_VIBE, QA_MAX_CURVE_ERR, QA_MIN_JOIN = 0.5, 0.75, 0.25, 0.7
 FINISH_S = (10, 25)             # seconds of a verse still to sing when a song is left: up to 10 is fine, 25 as bad as it gets
+MID_LINE = 0.8                 # what it costs (of finish) when the singer has no place between two lines to stop at
 MIN_MATCH = 0.65               # a song may only follow another if their pair score is at least this
 MIN_VIBE = 0.8                 # ...and their vibe match (valence/danceability/acousticness) at least this
 QA_MAX_DIP_DB = 10             # no 0.5 s window may fall this far below the level around a transition
@@ -524,8 +525,9 @@ def window_terms(s, goal, w, prev_w, swap_ok=True):
 
 
 def finish(w):
-    """0..1: is the verse or chorus over when the singer of window w hands over?"""
-    return 1 - min(1.0, max(0.0, w.get("left_s", 0.0) - FINISH_S[0]) / (FINISH_S[1] - FINISH_S[0]))
+    """1 when the verse or chorus is over as the singer of window w hands over, down to 0 with much of it still to sing;
+    MID_LINE less when the singer cannot even stop between two lines."""
+    return (0.0 if w.get("line_end", True) else -MID_LINE) + 1 - min(1.0, max(0.0, w.get("left_s", 0.0) - FINISH_S[0]) / (FINISH_S[1] - FINISH_S[0]))
 
 
 def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spacing=None, flex=False):
@@ -561,6 +563,7 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
     segs = song.get("segs")
     from algo_rhythm import transition
     parts = transition.passages(segs or [])
+    line_ends = [b + 0.05 for _, b in segs or []]
     over_s = transition.OVERLAP_BEATS * period
     # an edge whose beat grid slips cannot be beat-matched, however good its drums
     edge = (lambda i: (0.5 * np.mean(pm["perc"][i:i + 2]) + 0.5 * np.mean(pm["steady"][i:i + 2]))
@@ -583,13 +586,16 @@ def candidate_windows(song, excerpt_s, exclude, keep=8, force_first=False, spaci
         exit_clean = float(segs is None or any(transition.clean_cut(segs, float(beats[k]))
                                                for k in range(max(sb, eb - 4), min(eb, len(beats) - 1) + 1)))
         end_s = float(beats[min(eb, len(beats) - 1)])  # the singer hands over in the overlap before it, by OUT_BY of it
-        left = transition.singing_left(parts, end_s - over_s, end_s - (1 - transition.OUT_BY) * over_s)
+        lo, hi = end_s - over_s, end_s - (1 - transition.OUT_BY) * over_s
+        left = transition.singing_left(parts, lo, hi)
+        # can the singer stop between two lines there? 22 of the 23 blends that cut a line on New Year's Eve 2026 could not
+        line_end = not segs or any(lo <= t <= hi and transition.clean_cut(segs, t) for t in [lo] + line_ends)
         in_v = float(np.mean(pm["vocal"][i:i + 2])) if pm and "vocal" in pm else 0.5
         out_v = float(np.mean(pm["vocal"][i + n - 2:i + n])) if pm and "vocal" in pm else 0.5
         length_pull = 0.0 if not flex else 0.08 * (1 - min(1.0, abs(n * pair_s / 2 - excerpt_s) / (FLEX_MAX_S - FLEX_MIN_S)))
         cands.append((0.3 * hook + 0.15 * in_q + 0.15 * out_q + 0.1 * (1 - in_v) + 0.3 * (1 - out_v) + length_pull
-                      + 0.2 * has_best + 0.15 * lead_in + 0.15 * entry_clean + 0.15 * exit_clean + 0.1 * finish({"left_s": left}), -i, i, {
-            "n": n, "has_best": has_best, "lead_in": lead_in, "entry_clean": entry_clean, "exit_clean": exit_clean, "left_s": round(left, 1),
+                      + 0.2 * has_best + 0.15 * lead_in + 0.15 * entry_clean + 0.15 * exit_clean + 0.1 * finish({"left_s": left, "line_end": line_end}), -i, i, {
+            "n": n, "has_best": has_best, "lead_in": lead_in, "entry_clean": entry_clean, "exit_clean": exit_clean, "left_s": round(left, 1), "line_end": line_end,
             "start_beat": sb, "end_beat": eb, "start_s": round(float(beats[sb]), 3),
             "end_s": round(float(beats[eb] if eb < len(beats) else beats[-1] + period), 3),
             "score": round(hook, 3), "in_q": round(in_q, 3), "out_q": round(out_q, 3),

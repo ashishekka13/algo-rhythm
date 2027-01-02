@@ -12,6 +12,14 @@
 
 ---
 
+## Unreleased
+
+### Changed: mixing
+- Fewer repeats: a song that just played loses points that fade over about 75 songs (2 hours), not a small amount for 30 songs.
+  On New Year's Eve 38 of 125 plays were repeats, some after 25 minutes. A request still plays.
+- A song is left where its singer can stop between two lines. 22 of the 23 blends that cut a line that night had no such place,
+  and the planner did not look. Over 34 simulated nights that falls from about 20% to 7% of joins. A preference, not a rule.
+
 ## v1.5.1 (2026-12-31)
 
 - Woh Ladki Jo (Baadshah), new in the library, blends on the beat instead of always echoing out: a second reading of its beats
